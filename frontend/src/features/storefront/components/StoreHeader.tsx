@@ -185,7 +185,7 @@ export function StoreHeader() {
     popoverCloseTimer = setTimeout(() => {
       hoverOpenedKey = null;
       setActivePopover(null);
-    }, 120);
+    }, 220);
   };
 
   const closeAllMenus = () => {
@@ -797,28 +797,42 @@ export function StoreHeader() {
                     onMouseEnter={() => openPopover(key())}
                     onMouseLeave={scheduleClosePopover}
                   >
-                    <Link
-                      to="/categoria/$slug"
-                      params={{ slug: cat.slug }}
-                      onClick={closeAllMenus}
-                      class={`inline-flex items-center gap-1 whitespace-nowrap py-1.5 transition-colors ${
-                        activePopover() === key()
-                          ? "text-[var(--mf-primary)]"
-                          : "text-[#2E1049] hover:text-[var(--mf-primary)]"
-                      }`}
-                    >
-                      <span>{cat.name}</span>
+                    <div class="inline-flex items-center gap-0.5">
+                      <Link
+                        to="/categoria/$slug"
+                        params={{ slug: cat.slug }}
+                        onClick={closeAllMenus}
+                        class={`inline-flex items-center gap-1 whitespace-nowrap py-1.5 transition-colors ${
+                          activePopover() === key()
+                            ? "text-[var(--mf-primary)]"
+                            : "text-[#2E1049] hover:text-[var(--mf-primary)]"
+                        }`}
+                      >
+                        <span>{cat.name}</span>
+                      </Link>
                       <Show when={(cat.children?.length ?? 0) > 0}>
-                        <ChevronDown
-                          class={`size-3.5 transition-colors ${
-                            activePopover() === key()
-                              ? "text-[var(--mf-primary)]"
-                              : "text-[#4E3B63]"
-                          }`}
-                          aria-hidden="true"
-                        />
+                        <button
+                          type="button"
+                          aria-label={`Subcategorias de ${cat.name}`}
+                          aria-expanded={activePopover() === key()}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            togglePopoverOnClick(key());
+                          }}
+                          class="inline-flex items-center justify-center p-1 rounded-md text-[#4E3B63] hover:text-[var(--mf-primary)] transition-colors cursor-pointer"
+                        >
+                          <ChevronDown
+                            class={`size-3.5 transition-transform duration-200 ${
+                              activePopover() === key()
+                                ? "rotate-180 text-[var(--mf-primary)]"
+                                : "text-[#4E3B63]"
+                            }`}
+                            aria-hidden="true"
+                          />
+                        </button>
                       </Show>
-                    </Link>
+                    </div>
 
                     <Show
                       when={
@@ -827,7 +841,7 @@ export function StoreHeader() {
                       }
                     >
                       <div
-                        class={`absolute top-full z-50 mt-1 overflow-hidden rounded-2xl border border-zinc-200/80 bg-white/98 p-4 shadow-[0_16px_40px_-12px_rgba(46,16,73,0.14)] backdrop-blur-md ${
+                        class={`absolute top-full z-50 mt-1 overflow-hidden rounded-2xl border border-zinc-200/80 bg-white/98 p-4 shadow-[0_16px_40px_-12px_rgba(46,16,73,0.14)] backdrop-blur-md before:absolute before:-top-3 before:left-0 before:right-0 before:h-3 before:content-[''] ${
                           alignRight() ? "right-0" : "left-0"
                         } ${cat.featured_product ? "w-[470px]" : "w-[270px]"}`}
                         onMouseEnter={() => openPopover(key())}
