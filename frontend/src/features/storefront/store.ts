@@ -218,6 +218,7 @@ export async function loadStorefrontBootstrap(
       configureDynamicAnalytics({
         ga4MeasurementId: res.data.settings.ga4_measurement_id,
         gtmId: res.data.settings.gtm_id,
+        metaPixelId: res.data.settings.meta_pixel_id,
       });
       setStorefrontLoaded(true);
     }

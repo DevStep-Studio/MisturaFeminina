@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   isValidGa4MeasurementId,
   isValidGtmId,
+  isValidMetaPixelId,
   mapCartItemsToGa4,
   sanitizeAnalyticsPayload,
   setAnalyticsConsent,
@@ -19,6 +20,12 @@ describe("marketing e google — GA4 validation & PII protection", () => {
     expect(isValidGtmId("GTM-XXXXXXX")).toBe(false);
     expect(isValidGtmId("GTM-0000000")).toBe(false);
     expect(isValidGtmId("GTM-KP8R92T")).toBe(true);
+
+    expect(isValidMetaPixelId("")).toBe(false);
+    expect(isValidMetaPixelId(null)).toBe(false);
+    expect(isValidMetaPixelId("abc12345")).toBe(false);
+    expect(isValidMetaPixelId("1709803953892399")).toBe(true);
+    expect(isValidMetaPixelId("3797290287114624")).toBe(true);
   });
 
   it("remove recursivamente dados pessoais (PII) preservando dados comerciais do pedido", () => {

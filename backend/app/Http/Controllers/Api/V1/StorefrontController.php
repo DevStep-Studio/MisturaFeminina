@@ -50,6 +50,16 @@ class StorefrontController extends Controller
             $config['gtm_id'] = null;
         }
 
+        try {
+            $metaIntegration = MarketingIntegration::query()->where('platform', 'meta_capi')->first();
+            $metaPixelId = trim((string) ($metaIntegration?->pixel_id ?? $this->settings->get('meta_pixel_id', '')));
+            $config['meta_pixel_id'] = ($metaPixelId !== '' && preg_match('/^[0-9]{10,25}$/', $metaPixelId) === 1)
+                ? $metaPixelId
+                : null;
+        } catch (\Throwable) {
+            $config['meta_pixel_id'] = null;
+        }
+
         $maxInstallments = 3;
 
         $menuTree = $this->categoryHierarchy->getPublicDirectoryTree(menuOnly: true);

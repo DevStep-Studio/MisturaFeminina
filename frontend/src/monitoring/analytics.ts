@@ -73,18 +73,26 @@ export function isValidGtmId(raw?: string | null): boolean {
   return /^GTM-[A-Z0-9]{4,20}$/.test(id);
 }
 
+export function isValidMetaPixelId(raw?: string | null): boolean {
+  const id = (raw ?? "").trim();
+  if (!id) return false;
+  return /^[0-9]{10,25}$/.test(id);
+}
+
 const envGa4 = import.meta.env.VITE_GA4_MEASUREMENT_ID?.trim() || "";
 const envGtm = import.meta.env.VITE_GTM_ID?.trim() || "";
+const envMetaPixel = import.meta.env.VITE_META_PIXEL_ID?.trim() || "";
 
 let activeGa4Id = isValidGa4MeasurementId(envGa4) ? envGa4.toUpperCase() : "";
 let activeGtmId = isValidGtmId(envGtm) ? envGtm.toUpperCase() : "";
+let activeMetaPixelId = isValidMetaPixelId(envMetaPixel) ? envMetaPixel : "";
 
 const runtimeAllowed =
   config.analyticsEnabled &&
   (import.meta.env.PROD || import.meta.env.VITE_ANALYTICS_IN_DEV === "true");
 
 const [hasTagSignal, setHasTagSignal] = createSignal<boolean>(
-  Boolean(activeGa4Id || activeGtmId),
+  Boolean(activeGa4Id || activeGtmId || activeMetaPixelId),
 );
 export const hasActiveAnalyticsTag = hasTagSignal;
 
@@ -101,6 +109,8 @@ declare global {
   interface Window {
     dataLayer?: unknown[];
     gtag?: (...args: unknown[]) => void;
+    fbq?: (...args: unknown[]) => void;
+    _fbq?: unknown;
   }
 }
 
@@ -254,15 +264,37 @@ function loadScripts() {
     script.src = `https://www.googletagmanager.com/gtm.js?id=${activeGtmId}`;
     document.head.append(script);
   }
+
+  if (activeMetaPixelId && !document.getElementById("mf-meta-pixel")) {
+    const w = window as any;
+    if (!w.fbq) {
+      const n: any = function () {
+        n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments);
+      };
+      if (!w._fbq) w._fbq = n;
+      n.push = n;
+      n.loaded = true;
+      n.version = "2.0";
+      n.queue = [];
+      w.fbq = n;
+    }
+    const script = document.createElement("script");
+    script.id = "mf-meta-pixel";
+    script.async = true;
+    script.src = "https://connect.facebook.net/en_US/fbevents.js";
+    document.head.append(script);
+    w.fbq("init", activeMetaPixelId);
+  }
 }
 
 /**
- * Allows dynamic GA4 / GTM IDs configured in Admin ("Marketing e Google")
+ * Allows dynamic GA4 / GTM / Meta Pixel IDs configured in Admin ("Marketing e Google")
  * to activate on the storefront without requiring a new frontend build.
  */
 export function configureDynamicAnalytics(opts: {
   ga4MeasurementId?: string | null;
   gtmId?: string | null;
+  metaPixelId?: string | null;
 }): void {
   if (isValidGa4MeasurementId(opts.ga4MeasurementId)) {
     activeGa4Id = opts.ga4MeasurementId!.trim().toUpperCase();
@@ -270,8 +302,11 @@ export function configureDynamicAnalytics(opts: {
   if (isValidGtmId(opts.gtmId)) {
     activeGtmId = opts.gtmId!.trim().toUpperCase();
   }
+  if (isValidMetaPixelId(opts.metaPixelId)) {
+    activeMetaPixelId = opts.metaPixelId!.trim();
+  }
 
-  const tagReady = Boolean(activeGa4Id || activeGtmId);
+  const tagReady = Boolean(activeGa4Id || activeGtmId || activeMetaPixelId);
   setHasTagSignal(tagReady);
 
   if (!initialized && typeof window !== "undefined") {
@@ -345,6 +380,9 @@ function applyConsent(
       ad_user_data: "denied",
       ad_personalization: "denied",
     });
+    if (typeof window !== "undefined" && window.fbq) {
+      window.fbq("consent", "revoke");
+    }
     if (!wasDenied && typeof window !== "undefined") {
       window.location.reload();
     }
@@ -357,6 +395,9 @@ function applyConsent(
     ad_user_data: "granted",
     ad_personalization: "granted",
   });
+  if (typeof window !== "undefined" && window.fbq) {
+    window.fbq("consent", "grant");
+  }
   loadScripts();
   trackPageView(currentPath);
 }
@@ -421,6 +462,99 @@ export function trackEvent(
       window.gtag("event", event, sanitized);
     } else if (activeGtmId && window.dataLayer) {
       window.dataLayer.push({ ...sanitized, event });
+    }
+
+    if (activeMetaPixelId && window.fbq) {
+      const items = Array.isArray(sanitized.items) ? (sanitized.items as Array<Record<string, unknown>>) : [];
+      const contentIds = items
+        .map((it) => (it.item_id || it.id || it.sku) as string)
+        .filter(Boolean);
+      const value = typeof sanitized.value === "number" ? sanitized.value : undefined;
+      const currency = (sanitized.currency as string) || "BRL";
+
+      // Deduplication: eventID allows Meta CAPI and Browser Pixel to deduplicate identical events (48h window)
+      const eventId = (sanitized.transaction_id as string) || undefined;
+      const eventOptions = eventId ? { eventID: eventId } : undefined;
+
+      switch (event) {
+        case "page_view":
+          window.fbq("track", "PageView");
+          break;
+        case "view_item":
+          window.fbq(
+            "track",
+            "ViewContent",
+            {
+              content_type: "product",
+              content_ids: contentIds,
+              value,
+              currency,
+            },
+            eventOptions,
+          );
+          break;
+        case "add_to_cart":
+          window.fbq(
+            "track",
+            "AddToCart",
+            {
+              content_type: "product",
+              content_ids: contentIds,
+              value,
+              currency,
+            },
+            eventOptions,
+          );
+          break;
+        case "begin_checkout":
+          window.fbq(
+            "track",
+            "InitiateCheckout",
+            {
+              content_type: "product",
+              content_ids: contentIds,
+              num_items: items.length,
+              value,
+              currency,
+            },
+            eventOptions,
+          );
+          break;
+        case "purchase":
+          window.fbq(
+            "track",
+            "Purchase",
+            {
+              content_type: "product",
+              content_ids: contentIds,
+              num_items: items.length,
+              value,
+              currency,
+            },
+            eventOptions,
+          );
+          break;
+        case "search":
+          window.fbq(
+            "track",
+            "Search",
+            {
+              search_string: sanitized.search_term,
+            },
+            eventOptions,
+          );
+          break;
+        case "contact_click":
+          window.fbq(
+            "trackCustom",
+            "ContactClick",
+            {
+              channel: sanitized.channel,
+            },
+            eventOptions,
+          );
+          break;
+      }
     }
   }
 

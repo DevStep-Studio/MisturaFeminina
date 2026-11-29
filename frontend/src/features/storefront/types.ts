@@ -42,6 +42,7 @@ export interface StoreSettings {
   seo_default_description: string;
   ga4_measurement_id?: string | null;
   gtm_id?: string | null;
+  meta_pixel_id?: string | null;
   payment_environment?: string;
   payment_sandbox_mode?: boolean;
 }
