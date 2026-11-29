@@ -99,6 +99,51 @@ function mf_cache_get_or_set(string $key, callable $callback): mixed {
     return $val;
 }
 
+// Intercepta rotas legadas do OpenCart anterior (ex: /index.php?route=product/product... ou ?product_id=...)
+// O Google Merchant Center rastreava essas URLs obsoletas e acusava "Ausência do atributo de preço [price]".
+if (isset($_GET['route']) || isset($_GET['product_id'])) {
+    $legacyRoute = (string) ($_GET['route'] ?? '');
+    $legacyProductId = isset($_GET['product_id']) ? (int) $_GET['product_id'] : null;
+
+    if ($legacyRoute === 'common/home') {
+        header('Location: ' . $baseUrl . '/', true, 301);
+        exit;
+    }
+
+    if ($legacyRoute === 'product/product' || $legacyProductId !== null) {
+        $pdo = mf_get_pdo();
+        $targetSlug = null;
+        if ($pdo && $legacyProductId !== null) {
+            try {
+                $stmt = $pdo->prepare('SELECT slug FROM products WHERE id = ? AND is_active = 1 LIMIT 1');
+                $stmt->execute([$legacyProductId]);
+                $target = $stmt->fetch();
+                if ($target && !empty($target['slug'])) {
+                    $targetSlug = $target['slug'];
+                }
+            } catch (Throwable) {}
+        }
+
+        if ($targetSlug) {
+            header('Location: ' . $baseUrl . '/produto/' . urlencode($targetSlug), true, 301);
+            exit;
+        }
+
+        // Produto descontinuado do OpenCart antigo: HTTP 410 Gone com noindex definitivo
+        // Isso comanda a exclusão imediata e automática do catálogo rastreado pelo Google Merchant Center e Google Search
+        http_response_code(410);
+        header('Content-Type: text/html; charset=UTF-8');
+        header('X-Robots-Tag: noindex, nofollow');
+        echo '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Produto Descontinuado | ' . htmlspecialchars($brandName) . '</title><meta name="robots" content="noindex, nofollow"></head><body style="font-family:sans-serif;text-align:center;padding:50px 20px;"><h1>Produto Descontinuado</h1><p>Este produto não está mais disponível em nosso catálogo.</p><p><a href="' . htmlspecialchars($baseUrl) . '" style="color:#d81b60;text-decoration:none;font-weight:bold;">Ir para a página inicial da Mistura Feminina &rarr;</a></p></body></html>';
+        exit;
+    }
+
+    if ($legacyRoute === 'product/category') {
+        header('Location: ' . $baseUrl . '/categorias', true, 301);
+        exit;
+    }
+}
+
 // Inicializa metadados padrão
 $seoTitle = 'Mistura Feminina Cosméticos | Esmaltes em Gel, Alongamento e Beleza';
 $seoDescription = 'Loja de cosméticos e produtos para unhas: esmaltes em gel, géis construtores, moldes F1, lixas, cabines e acessórios profissionais com entrega rápida.';
