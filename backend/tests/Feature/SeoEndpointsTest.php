@@ -19,16 +19,37 @@ test('robots.txt returns valid directives and points to sitemap', function (): v
     expect($response->getContent())
         ->toContain('User-agent: *')
         ->toContain('Allow: /')
+        ->toContain('Allow: /api/v1/catalog/')
+        ->toContain('Allow: /api/v1/storefront/')
+        ->toContain('Allow: /index.php?')
         ->toContain('Allow: /*.avif$')
         ->toContain('Disallow: /admin/')
         ->toContain('Disallow: /checkout')
+        ->toContain('Disallow: /minha-reposicao')
+        ->toContain('Disallow: /rastrear-pedido')
         ->toContain('Disallow: /pedido/')
         ->toContain('Disallow: /*?*brand=')
         ->toContain('Disallow: /*?*category=')
         ->toContain('Sitemap: ');
 });
 
-test('sitemap.xml generates valid xml with categories and products', function (): void {
+test('sitemap.xml generates valid xml with only non-empty categories, non-empty brands, and active products', function (): void {
+    $emptyCategory = \App\Models\Category::create([
+        'name' => 'Categoria Vazia Teste SEO',
+        'slug' => 'categoria-vazia-teste-seo',
+        'is_active' => true,
+        'show_in_menu' => true,
+        'sort_order' => 999,
+    ]);
+
+    $emptyBrand = \App\Models\Brand::create([
+        'name' => 'Marca Vazia Teste SEO',
+        'slug' => 'marca-vazia-teste-seo',
+        'is_active' => true,
+    ]);
+
+    app(\App\Domain\Catalog\Services\CategoryHierarchyService::class)->clearCaches();
+
     $response = $this->get('/sitemap.xml');
 
     $response->assertOk();
@@ -38,7 +59,10 @@ test('sitemap.xml generates valid xml with categories and products', function ()
         ->toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">')
         ->toContain('/contato')
         ->toContain('/categoria/')
-        ->toContain('/produto/');
+        ->toContain('/produto/')
+        ->not->toContain('/categoria/'.$emptyCategory->slug)
+        ->not->toContain('/marca/'.$emptyBrand->slug)
+        ->not->toContain('/rastrear-pedido');
 });
 
 test('llms.txt provides structured markdown information about the store', function (): void {

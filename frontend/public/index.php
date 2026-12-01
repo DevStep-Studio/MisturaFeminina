@@ -3,13 +3,30 @@ declare(strict_types=1);
 
 /**
  * Mistura Feminina - Dynamic SEO & SPA Gateway
- * 
- * Entrega metadados dinâmicos (Title, Description, Canonical estrita, OpenGraph,
- * Twitter Cards e Schema.org JSON-LD estruturado) e conteúdo semântico pré-renderizado
- * diretamente no primeiro GET para robôs de busca (Googlebot, Bing, redes sociais)
- * e navegadores. Garante indexação orgânica de produtos e categorias sem Erro Soft 404,
- * mantendo compatibilidade total com o ciclo de vida do SolidJS SPA.
+ *
+ * Entrega metadados dinâmicos (Title, Description, Canonical estrita, Robots, OpenGraph,
+ * Twitter Cards e Schema.org JSON-LD estruturado), códigos HTTP corretos (200/301/404/410)
+ * e conteúdo semântico pré-renderizado diretamente no primeiro GET para robôs de busca
+ * (Googlebot, Bing, redes sociais) e navegadores.
+ *
+ * Garante:
+ * - Canonicalização de host (www -> apex HTTPS) e rotas legadas OpenCart (301/410)
+ * - Separação estrita entre páginas públicas indexáveis e rotas privadas/busca/filtros (noindex)
+ * - Redirecionamento 301 via tabela slug_redirects e mapa legado
+ * - Retorno HTTP 404 real para páginas/produtos/categorias inexistentes (sem Soft 404)
+ * - Compatibilidade total com a hidratação do SolidJS SPA sem duplicação de tags no <head>
  */
+
+$baseUrl = 'https://misturafeminina.com.br';
+$brandName = 'Mistura Feminina Cosméticos';
+
+// 0. Canonicalização de host (salvaguarda em PHP caso .htaccess/proxy encaminhe www.)
+$httpHost = strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
+if ($httpHost === 'www.misturafeminina.com.br') {
+    $targetUri = (string) ($_SERVER['REQUEST_URI'] ?? '/');
+    header('Location: ' . $baseUrl . $targetUri, true, 301);
+    exit;
+}
 
 $htmlFile = __DIR__ . '/index.html';
 if (!file_exists($htmlFile)) {
@@ -21,16 +38,12 @@ if (!file_exists($htmlFile)) {
 
 $rawHtml = (string) file_get_contents($htmlFile);
 
-$requestUri = $_SERVER['REQUEST_URI'] ?? '/';
-$path = parse_url($requestUri, PHP_URL_PATH) ?: '/';
-$path = '/' . ltrim($path, '/');
+$requestUri = (string) ($_SERVER['REQUEST_URI'] ?? '/');
+$rawPath = (string) (parse_url($requestUri, PHP_URL_PATH) ?: '/');
+$path = '/' . ltrim($rawPath, '/');
 if ($path !== '/' && str_ends_with($path, '/')) {
     $path = rtrim($path, '/');
 }
-
-$baseUrl = 'https://misturafeminina.com.br';
-$brandName = 'Mistura Feminina Cosméticos';
-$canonicalUrl = $baseUrl . ($path === '/' ? '/' : $path);
 
 // Helper para sanitizar strings
 function mf_clean_str(?string $str): string {
@@ -42,8 +55,10 @@ function mf_clean_str(?string $str): string {
 
 // Conexão resiliente ao MySQL com cache
 function mf_get_pdo(): ?PDO {
+    static $initialized = false;
     static $pdo = null;
-    if ($pdo !== null) return $pdo;
+    if ($initialized) return $pdo;
+    $initialized = true;
 
     $envPath = dirname(__DIR__) . '/backend/.env';
     if (!file_exists($envPath)) {
@@ -88,24 +103,62 @@ function mf_cache_get_or_set(string $key, callable $callback): mixed {
     }
     $cacheFile = $cacheDir . '/' . md5($key) . '.json';
     if (file_exists($cacheFile) && (time() - filemtime($cacheFile) < 600)) {
-        $data = @json_decode((string) file_get_contents($cacheFile), true);
-        if ($data !== null) return $data;
+        $raw = @file_get_contents($cacheFile);
+        if ($raw !== false) {
+            $decoded = @json_decode($raw, true);
+            if (is_array($decoded) && array_key_exists('v', $decoded)) {
+                return $decoded['v'];
+            }
+        }
     }
 
     $val = $callback();
-    if ($val !== null) {
-        @file_put_contents($cacheFile, json_encode($val, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+    if ($val !== '__DB_UNAVAILABLE__') {
+        @file_put_contents($cacheFile, json_encode(['v' => $val], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
     }
     return $val;
 }
 
-// Intercepta rotas legadas do OpenCart anterior (ex: /index.php?route=product/product... ou ?product_id=...)
-// O Google Merchant Center rastreava essas URLs obsoletas e acusava "Ausência do atributo de preço [price]".
-if (isset($_GET['route']) || isset($_GET['product_id'])) {
-    $legacyRoute = (string) ($_GET['route'] ?? '');
+function mf_send_gone_page(string $brandName, string $baseUrl, string $heading, string $message): never {
+    http_response_code(410);
+    header('Content-Type: text/html; charset=UTF-8');
+    header('X-Robots-Tag: noindex, nofollow');
+    header('Cache-Control: public, max-age=3600');
+    echo '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>'
+        . htmlspecialchars($heading, ENT_QUOTES, 'UTF-8') . ' | ' . htmlspecialchars($brandName, ENT_QUOTES, 'UTF-8')
+        . '</title><meta name="robots" content="noindex, nofollow"></head>'
+        . '<body style="font-family:sans-serif;text-align:center;padding:50px 20px;color:#18181b;">'
+        . '<h1>' . htmlspecialchars($heading, ENT_QUOTES, 'UTF-8') . '</h1>'
+        . '<p>' . htmlspecialchars($message, ENT_QUOTES, 'UTF-8') . '</p>'
+        . '<p style="margin-top:20px;"><a href="' . htmlspecialchars($baseUrl, ENT_QUOTES, 'UTF-8') . '/" style="color:#93509e;text-decoration:none;font-weight:bold;">Ir para a página inicial da Mistura Feminina</a>'
+        . ' &middot; <a href="' . htmlspecialchars($baseUrl, ENT_QUOTES, 'UTF-8') . '/categorias" style="color:#93509e;text-decoration:none;font-weight:bold;">Ver categorias</a></p>'
+        . '</body></html>';
+    exit;
+}
+
+function mf_lookup_slug_redirect(PDO $pdo, string $entityType, string $oldSlug): ?string {
+    try {
+        $stmt = $pdo->prepare('SELECT new_slug FROM slug_redirects WHERE entity_type = ? AND old_slug = ? LIMIT 1');
+        $stmt->execute([$entityType, $oldSlug]);
+        $row = $stmt->fetch();
+        return ($row && !empty($row['new_slug'])) ? (string) $row['new_slug'] : null;
+    } catch (Throwable) {
+        return null;
+    }
+}
+
+// 1. Redirecionamento de /home e /index.php sem parâmetros legados
+if ($path === '/home') {
+    header('Location: ' . $baseUrl . '/', true, 301);
+    exit;
+}
+
+// 2. Interceptação abrangente de rotas legadas do OpenCart (/index.php?route=... ou ?product_id=... ou /index.php)
+if ($path === '/index.php' || isset($_GET['route']) || isset($_GET['product_id'])) {
+    $legacyRoute = strtolower(trim((string) ($_GET['route'] ?? '')));
     $legacyProductId = isset($_GET['product_id']) ? (int) $_GET['product_id'] : null;
 
-    if ($legacyRoute === 'common/home') {
+    if ($legacyRoute === 'common/home' || ($legacyRoute === '' && $legacyProductId === null)) {
         header('Location: ' . $baseUrl . '/', true, 301);
         exit;
     }
@@ -113,38 +166,80 @@ if (isset($_GET['route']) || isset($_GET['product_id'])) {
     if ($legacyRoute === 'product/product' || $legacyProductId !== null) {
         $pdo = mf_get_pdo();
         $targetSlug = null;
-        if ($pdo && $legacyProductId !== null) {
+        if ($pdo && $legacyProductId !== null && $legacyProductId > 0) {
             try {
                 $stmt = $pdo->prepare('SELECT slug FROM products WHERE id = ? AND is_active = 1 LIMIT 1');
                 $stmt->execute([$legacyProductId]);
                 $target = $stmt->fetch();
                 if ($target && !empty($target['slug'])) {
-                    $targetSlug = $target['slug'];
+                    $targetSlug = (string) $target['slug'];
                 }
             } catch (Throwable) {}
         }
 
         if ($targetSlug) {
-            header('Location: ' . $baseUrl . '/produto/' . urlencode($targetSlug), true, 301);
+            header('Location: ' . $baseUrl . '/produto/' . rawurlencode($targetSlug), true, 301);
             exit;
         }
 
-        // Produto descontinuado do OpenCart antigo: HTTP 410 Gone com noindex definitivo
-        // Isso comanda a exclusão imediata e automática do catálogo rastreado pelo Google Merchant Center e Google Search
-        http_response_code(410);
-        header('Content-Type: text/html; charset=UTF-8');
-        header('X-Robots-Tag: noindex, nofollow');
-        echo '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Produto Descontinuado | ' . htmlspecialchars($brandName) . '</title><meta name="robots" content="noindex, nofollow"></head><body style="font-family:sans-serif;text-align:center;padding:50px 20px;"><h1>Produto Descontinuado</h1><p>Este produto não está mais disponível em nosso catálogo.</p><p><a href="' . htmlspecialchars($baseUrl) . '" style="color:#d81b60;text-decoration:none;font-weight:bold;">Ir para a página inicial da Mistura Feminina &rarr;</a></p></body></html>';
-        exit;
+        mf_send_gone_page(
+            $brandName,
+            $baseUrl,
+            'Produto Descontinuado',
+            'Este produto não está mais disponível em nosso catálogo.'
+        );
     }
 
     if ($legacyRoute === 'product/category') {
         header('Location: ' . $baseUrl . '/categorias', true, 301);
         exit;
     }
+
+    if ($legacyRoute === 'information/contact') {
+        header('Location: ' . $baseUrl . '/contato', true, 301);
+        exit;
+    }
+
+    if ($legacyRoute === 'product/manufacturer' || $legacyRoute === 'product/manufacturer.info') {
+        header('Location: ' . $baseUrl . '/marcas', true, 301);
+        exit;
+    }
+
+    // Todas as demais rotas legadas OpenCart (product/search, product/catalog, product/compare,
+    // information/information, account/*, checkout/*, etc.): HTTP 410 Gone + noindex definitivo
+    mf_send_gone_page(
+        $brandName,
+        $baseUrl,
+        'Página Descontinuada',
+        'Este endereço pertence à versão anterior da loja e foi removido permanentemente.'
+    );
 }
 
-// Inicializa metadados padrão
+// 3. Redirecionamento /institucional/{slug} -> /{slug} (compatibilidade com links externos/GMC)
+if (preg_match('#^/institucional/([a-zA-Z0-9_\-]+)$#', $path, $instMatch)) {
+    $instSlug = strtolower($instMatch[1]);
+    $knownInstitutional = ['sobre', 'duvidas', 'pagamento', 'entrega', 'trocas-e-devolucoes', 'privacidade', 'termos', 'contato'];
+    if (in_array($instSlug, $knownInstitutional, true)) {
+        header('Location: ' . $baseUrl . '/' . $instSlug, true, 301);
+        exit;
+    }
+    $pdo = mf_get_pdo();
+    if ($pdo) {
+        try {
+            $stmt = $pdo->prepare('SELECT slug FROM content_pages WHERE slug = ? AND is_published = 1 LIMIT 1');
+            $stmt->execute([$instSlug]);
+            if ($stmt->fetch()) {
+                header('Location: ' . $baseUrl . '/' . rawurlencode($instSlug), true, 301);
+                exit;
+            }
+        } catch (Throwable) {}
+    }
+}
+
+// 4. Classificação de rotas e metadados dinâmicos
+$canonicalUrl = $baseUrl . ($path === '/' ? '/' : $path);
+$httpStatus = 200;
+$robotsDirective = 'index, follow';
 $seoTitle = 'Mistura Feminina Cosméticos | Esmaltes em Gel, Alongamento e Beleza';
 $seoDescription = 'Loja de cosméticos e produtos para unhas: esmaltes em gel, géis construtores, moldes F1, lixas, cabines e acessórios profissionais com entrega rápida.';
 $seoImage = $baseUrl . '/og-cover.png';
@@ -154,12 +249,151 @@ $semanticBody = '';
 $isProduct = false;
 $productPrice = null;
 
+// Parâmetros de filtro/busca que geram duplicatas facetas (não devem ser indexados)
+$filterParams = ['q', 'collection', 'sort', 'min_price', 'max_price', 'brand', 'brands', 'category', 'categories', 'in_stock'];
+$hasFilterParams = false;
+foreach ($filterParams as $fp) {
+    if (isset($_GET[$fp]) && $_GET[$fp] !== '') {
+        $hasFilterParams = true;
+        break;
+    }
+}
+if (!$hasFilterParams && isset($_GET['page']) && (int) $_GET['page'] > 1) {
+    $hasFilterParams = true;
+}
+
+// Prefixos privados, transacionais, conta, busca e utilitários (SEMPRE noindex, nofollow)
+$privateExact = [
+    '/checkout',
+    '/carrinho',
+    '/favoritos',
+    '/minha-conta',
+    '/minha-reposicao',
+    '/buscar',
+    '/entrar',
+    '/login',
+    '/cadastro',
+    '/forgot-password',
+    '/reset-password',
+    '/rastrear-pedido',
+    '/app',
+    '/admin',
+    '/dashboard',
+    '/403',
+    '/404',
+];
+$privatePrefixes = [
+    '/admin/',
+    '/dashboard/',
+    '/app/',
+    '/pedido/',
+    '/checkout/',
+    '/carrinho/',
+];
+
+$isPrivateRoute = in_array($path, $privateExact, true);
+if (!$isPrivateRoute) {
+    foreach ($privatePrefixes as $prefix) {
+        if (str_starts_with($path, $prefix)) {
+            $isPrivateRoute = true;
+            break;
+        }
+    }
+}
+
+// Redirecionamentos estáticos de categorias legadas (alinhados a categoryRedirects.ts e CatalogController)
+$legacyCategoryRedirects = [
+    'cabines-e-estufas' => '/categoria/cabines-uv-led',
+    'cabines' => '/categoria/cabines-uv-led',
+    'maquinarios-cabines-e-estufas' => '/categoria/cabines-uv-led',
+    'motores-lixadeiras' => '/categoria/maquinarios',
+    'luminarias-e-lampadas' => '/categoria/maquinarios',
+    'acessorios-pro' => '/categoria/maquinarios',
+    'unhas-e-esmalteria' => '/categoria/acessorios',
+    'esmaltes-em-gel' => '/categoria/esmalte-em-gel',
+];
+
+// Guias oficiais (alinhados a nailGuidesData.ts)
+$nailGuides = [
+    'alongamento-unhas-em-gel-guia-completo' => [
+        'title' => 'Alongamento de Unhas em Gel: Diferenças entre Tip, Fibra e Molde F1 | Mistura Feminina',
+        'desc' => 'Descubra as vantagens e indicações do gel na tip, fibra de vidro e moldes F1 dual form, além do passo a passo seguro para preservar a saúde da lâmina natural.',
+        'published' => '2026-11-26',
+    ],
+    'esmaltacao-em-gel-passo-a-passo' => [
+        'title' => 'Esmaltação em Gel Passo a Passo: Como Evitar Descolamento e Bolhas | Mistura Feminina',
+        'desc' => 'Aprenda o protocolo profissional de esmaltação em gel para manicures: preparação da lâmina, selamento de pontas, tempo de cabine e finalização espelhada.',
+        'published' => '2026-11-26',
+    ],
+    'como-escolher-lixas-e-brocas' => [
+        'title' => 'Como Escolher Lixas e Brocas para Unhas: Gramaturas e Materiais | Mistura Feminina',
+        'desc' => 'Guia técnico sobre gramaturas de lixas (100/180, bloco polidor) e tipos de brocas de cerâmica, tungstênio e diamantadas para acabamento seguro.',
+        'published' => '2026-11-26',
+    ],
+    'cuidados-e-higiene-de-alicates-e-cutelaria' => [
+        'title' => 'Cuidados, Afiação e Esterilização de Alicates de Cutícula e Cutelaria | Mistura Feminina',
+        'desc' => 'Saiba como conservar, limpar e esterilizar alicates de inox e espátulas para prolongar o corte e garantir biossegurança no estúdio.',
+        'published' => '2026-11-26',
+    ],
+];
+
+// Rotas públicas estáticas conhecidas
+$staticMeta = [
+    '/' => [
+        'title' => 'Mistura Feminina Cosméticos | Esmaltes em Gel, Alongamento e Beleza',
+        'desc' => 'Loja de cosméticos e produtos para unhas: esmaltes em gel, géis construtores, moldes F1, lixas, cabines e acessórios profissionais com entrega rápida.',
+    ],
+    '/categorias' => [
+        'title' => 'Todas as Categorias | Mistura Feminina Cosméticos',
+        'desc' => 'Navegue pelo catálogo completo de produtos para unhas, cosméticos, esmaltes em gel, maquinários e beleza profissional na Mistura Feminina.',
+    ],
+    '/marcas' => [
+        'title' => 'Marcas Oficiais de Cosméticos e Unhas | Mistura Feminina',
+        'desc' => 'Conheça todas as marcas profissionais parceiras disponíveis na Mistura Feminina Cosméticos.',
+    ],
+    '/promocoes' => [
+        'title' => 'Promoções e Ofertas Especiais | Mistura Feminina',
+        'desc' => 'Descontos imperdíveis em esmaltes em gel, cabines, géis construtores e acessórios para manicure.',
+    ],
+    '/novidades' => [
+        'title' => 'Lançamentos e Novidades | Mistura Feminina Cosméticos',
+        'desc' => 'Confira os lançamentos mais recentes em produtos profissionais para nail designers, alongamento e cuidados com as unhas na Mistura Feminina.',
+    ],
+    '/atacado' => [
+        'title' => 'Venda no Atacado e Preço por Quantidade | Mistura Feminina',
+        'desc' => 'Condições exclusivas de atacado para revendedoras, salões de beleza e profissionais da estética de unhas.',
+    ],
+    '/contato' => [
+        'title' => 'Atendimento e Fale Conosco | Mistura Feminina',
+        'desc' => 'Entre em contato com nossa equipe de suporte pelo WhatsApp ou e-mail. Horário comercial de segunda a sexta.',
+    ],
+    '/guia' => [
+        'title' => 'Guia e Dicas de Unhas para Profissionais | Mistura Feminina',
+        'desc' => 'Guias práticos sobre alongamento em gel, esmaltação em gel, lixas, brocas e cuidados de cutelaria para nail designers e manicures.',
+    ],
+];
+
+if ($isPrivateRoute) {
+    $robotsDirective = 'noindex, nofollow';
+    if ($path === '/404') {
+        $httpStatus = 404;
+        $seoTitle = 'Página não encontrada | Mistura Feminina';
+        $seoDescription = 'O endereço solicitado não está disponível.';
+    } elseif ($path === '/403') {
+        $httpStatus = 403;
+        $seoTitle = 'Acesso negado | Mistura Feminina';
+        $seoDescription = 'Você não tem permissão para acessar esta página.';
+    } else {
+        $seoTitle = 'Mistura Feminina Cosméticos';
+        $seoDescription = 'Área operacional e de atendimento da Mistura Feminina Cosméticos.';
+    }
+}
 // Rota: /produto/{slug}
-if (preg_match('#^/produto/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
+elseif (preg_match('#^/produto/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
     $slug = $matches[1];
-    $prodData = mf_cache_get_or_set('prod_' . $slug, function () use ($slug) {
+    $prodData = mf_cache_get_or_set('prod_v2_' . $slug, function () use ($slug) {
         $pdo = mf_get_pdo();
-        if (!$pdo) return null;
+        if (!$pdo) return '__DB_UNAVAILABLE__';
         try {
             $stmt = $pdo->prepare('
                 SELECT p.id, p.name, p.slug, p.sku, p.gtin, p.price_cents, p.promo_price_cents,
@@ -167,14 +401,19 @@ if (preg_match('#^/produto/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
                        p.is_active, pi.path as primary_image
                 FROM products p
                 LEFT JOIN product_images pi ON pi.product_id = p.id AND pi.is_primary = 1
-                WHERE p.slug = ? AND p.is_active = 1
+                WHERE p.slug = ? AND p.is_active = 1 AND p.deleted_at IS NULL
                 LIMIT 1
             ');
             $stmt->execute([$slug]);
             $p = $stmt->fetch();
-            if (!$p) return null;
+            if (!$p) {
+                $redir = mf_lookup_slug_redirect($pdo, 'product', $slug);
+                if ($redir) {
+                    return ['__redirect' => '/produto/' . rawurlencode($redir)];
+                }
+                return null;
+            }
 
-            // Categorias
             $stmtCat = $pdo->prepare('
                 SELECT c.name, c.slug
                 FROM categories c
@@ -185,7 +424,6 @@ if (preg_match('#^/produto/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
             $stmtCat->execute([$p['id']]);
             $cats = $stmtCat->fetchAll();
 
-            // Estoque total
             $stmtStock = $pdo->prepare('
                 SELECT COALESCE(SUM(stock_qty - reserved_qty), 0) as available_stock
                 FROM product_variants
@@ -198,17 +436,24 @@ if (preg_match('#^/produto/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
             $p['available_stock'] = $stock;
             return $p;
         } catch (Throwable) {
-            return null;
+            return '__DB_UNAVAILABLE__';
         }
     });
 
-    if ($prodData) {
+    if (is_array($prodData) && isset($prodData['__redirect'])) {
+        header('Location: ' . $baseUrl . $prodData['__redirect'], true, 301);
+        exit;
+    } elseif ($prodData === null) {
+        $httpStatus = 404;
+        $robotsDirective = 'noindex, nofollow';
+        $seoTitle = 'Produto não encontrado | Mistura Feminina';
+        $seoDescription = 'O produto solicitado não está disponível em nosso catálogo.';
+    } elseif (is_array($prodData)) {
         $isProduct = true;
         $seoType = 'product';
         $prodName = mf_clean_str($prodData['name']);
         $catName = !empty($prodData['categories']) ? mf_clean_str($prodData['categories'][count($prodData['categories']) - 1]['name']) : 'Beleza e Unhas';
 
-        // Título otimizado
         if (!empty($prodData['seo_title'])) {
             $seoTitle = mf_clean_str($prodData['seo_title']);
             if (!str_contains(strtolower($seoTitle), 'mistura feminina')) {
@@ -218,7 +463,6 @@ if (preg_match('#^/produto/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
             $seoTitle = "{$prodName} - {$catName} | Mistura Feminina";
         }
 
-        // Descrição otimizada
         if (!empty($prodData['seo_description'])) {
             $seoDescription = mf_clean_str($prodData['seo_description']);
         } elseif (!empty($prodData['short_description'])) {
@@ -237,13 +481,12 @@ if (preg_match('#^/produto/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
             $seoImage = str_starts_with($img, 'http') ? $img : $baseUrl . '/' . ltrim($img, '/');
         }
 
-        $effectiveCents = (!empty($prodData['promo_price_cents']) && (int)$prodData['promo_price_cents'] < (int)$prodData['price_cents'])
-            ? (int)$prodData['promo_price_cents']
-            : (int)$prodData['price_cents'];
+        $effectiveCents = (!empty($prodData['promo_price_cents']) && (int) $prodData['promo_price_cents'] < (int) $prodData['price_cents'])
+            ? (int) $prodData['promo_price_cents']
+            : (int) $prodData['price_cents'];
         $productPrice = number_format($effectiveCents / 100, 2, '.', '');
-        $inStock = ((int)$prodData['available_stock']) > 0;
+        $inStock = ((int) $prodData['available_stock']) > 0;
 
-        // Schema.org Product
         $productSchema = [
             '@context' => 'https://schema.org/',
             '@type' => 'Product',
@@ -260,7 +503,7 @@ if (preg_match('#^/produto/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
                 'url' => $canonicalUrl,
                 'priceCurrency' => 'BRL',
                 'price' => $productPrice,
-                'priceValidUntil' => date('Y') + 1 . '-12-31',
+                'priceValidUntil' => ((int) date('Y') + 1) . '-12-31',
                 'itemCondition' => 'https://schema.org/NewCondition',
                 'availability' => $inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
                 'seller' => [
@@ -276,7 +519,6 @@ if (preg_match('#^/produto/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
 
         $schemas[] = $productSchema;
 
-        // Schema.org Breadcrumbs
         $breadcrumbElements = [
             [
                 '@type' => 'ListItem',
@@ -309,14 +551,13 @@ if (preg_match('#^/produto/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
             'itemListElement' => $breadcrumbElements,
         ];
 
-        // Conteúdo semântico para noscript / renderizadores estáticos
         $priceFmt = 'R$ ' . number_format($effectiveCents / 100, 2, ',', '.');
         $stockBadge = $inStock ? '<span style="color:#059669;font-weight:bold;">Em Estoque (Pronta Entrega)</span>' : '<span style="color:#dc2626;font-weight:bold;">Indisponível no momento</span>';
-        
+
         $semanticBody = '
         <article itemscope itemtype="https://schema.org/Product" style="max-width:860px;margin:30px auto;padding:24px;font-family:sans-serif;color:#18181b;line-height:1.6;">
             <nav aria-label="Navegação Estrutural" style="font-size:13px;color:#71717a;margin-bottom:16px;">
-                <a href="/" style="color:#93509E;text-decoration:none;">Início</a> &gt; ' . 
+                <a href="/" style="color:#93509E;text-decoration:none;">Início</a> &gt; ' .
                 (!empty($prodData['categories']) ? '<a href="/categoria/' . htmlspecialchars($prodData['categories'][0]['slug']) . '" style="color:#93509E;text-decoration:none;">' . htmlspecialchars($prodData['categories'][0]['name']) . '</a> &gt; ' : '') .
                 '<span>' . htmlspecialchars($prodName) . '</span>
             </nav>
@@ -336,29 +577,88 @@ if (preg_match('#^/produto/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
         </article>';
     }
 }
-
 // Rota: /categoria/{slug}
 elseif (preg_match('#^/categoria/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
-    $slug = $matches[1];
-    $catData = mf_cache_get_or_set('cat_' . $slug, function () use ($slug) {
+    $slug = strtolower($matches[1]);
+    if (isset($legacyCategoryRedirects[$slug])) {
+        header('Location: ' . $baseUrl . $legacyCategoryRedirects[$slug], true, 301);
+        exit;
+    }
+
+    $catData = mf_cache_get_or_set('cat_v2_' . $slug, function () use ($slug) {
         $pdo = mf_get_pdo();
-        if (!$pdo) return null;
+        if (!$pdo) return '__DB_UNAVAILABLE__';
         try {
-            $stmt = $pdo->prepare('SELECT id, name, slug, description FROM categories WHERE slug = ? AND is_active = 1 LIMIT 1');
+            $stmt = $pdo->prepare('SELECT id, name, slug, description, seo_title, seo_description FROM categories WHERE slug = ? AND is_active = 1 LIMIT 1');
             $stmt->execute([$slug]);
-            return $stmt->fetch() ?: null;
+            $cat = $stmt->fetch();
+            if (!$cat) {
+                $redir = mf_lookup_slug_redirect($pdo, 'category', $slug);
+                if ($redir) {
+                    return ['__redirect' => '/categoria/' . rawurlencode($redir)];
+                }
+                return null;
+            }
+
+            // Calcula produtos ativos na categoria e em toda a subárvore
+            $allCats = $pdo->query('SELECT id, parent_id FROM categories WHERE is_active = 1')->fetchAll();
+            $childrenByParent = [];
+            foreach ($allCats as $row) {
+                if ($row['parent_id'] !== null) {
+                    $childrenByParent[(int) $row['parent_id']][] = (int) $row['id'];
+                }
+            }
+            $subtreeIds = [];
+            $queue = [(int) $cat['id']];
+            $visited = [];
+            while ($queue) {
+                $curr = array_shift($queue);
+                if (isset($visited[$curr])) continue;
+                $visited[$curr] = true;
+                $subtreeIds[] = $curr;
+                foreach ($childrenByParent[$curr] ?? [] as $childId) {
+                    $queue[] = $childId;
+                }
+            }
+            $placeholders = implode(',', array_fill(0, count($subtreeIds), '?'));
+            $stmtCnt = $pdo->prepare("
+                SELECT COUNT(DISTINCT cp.product_id)
+                FROM category_product cp
+                JOIN products p ON p.id = cp.product_id
+                WHERE cp.category_id IN ({$placeholders}) AND p.is_active = 1 AND p.deleted_at IS NULL
+            ");
+            $stmtCnt->execute($subtreeIds);
+            $cat['subtree_products_count'] = (int) $stmtCnt->fetchColumn();
+            return $cat;
         } catch (Throwable) {
-            return null;
+            return '__DB_UNAVAILABLE__';
         }
     });
 
-    if ($catData) {
+    if (is_array($catData) && isset($catData['__redirect'])) {
+        header('Location: ' . $baseUrl . $catData['__redirect'], true, 301);
+        exit;
+    } elseif ($catData === null) {
+        $httpStatus = 404;
+        $robotsDirective = 'noindex, nofollow';
+        $seoTitle = 'Categoria não encontrada | Mistura Feminina';
+        $seoDescription = 'A categoria solicitada não foi encontrada na Mistura Feminina Cosméticos.';
+    } elseif (is_array($catData)) {
         $cName = mf_clean_str($catData['name']);
-        $seoTitle = "{$cName} para Unhas e Beleza | Mistura Feminina Cosméticos";
-        $seoDescription = !empty($catData['description'])
-            ? mf_clean_str($catData['description'])
-            : "Compre produtos de {$cName} na Mistura Feminina Cosméticos. As melhores marcas para nail designers com pronta entrega e pagamento facilitado.";
-        
+        $seoTitle = !empty($catData['seo_title'])
+            ? mf_clean_str($catData['seo_title'])
+            : "{$cName} para Unhas e Beleza | Mistura Feminina Cosméticos";
+        $seoDescription = !empty($catData['seo_description'])
+            ? mf_clean_str($catData['seo_description'])
+            : (!empty($catData['description'])
+                ? mf_clean_str($catData['description'])
+                : "Compre produtos de {$cName} na Mistura Feminina Cosméticos. As melhores marcas para nail designers com pronta entrega e pagamento facilitado.");
+
+        // Categorias sem produtos ativos ou URLs com filtros facetas ficam noindex, follow (evita Soft 404/thin content)
+        if ($hasFilterParams || ((int) ($catData['subtree_products_count'] ?? 1)) === 0) {
+            $robotsDirective = 'noindex, follow';
+        }
+
         $schemas[] = [
             '@context' => 'https://schema.org',
             '@type' => 'CollectionPage',
@@ -368,59 +668,176 @@ elseif (preg_match('#^/categoria/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
         ];
     }
 }
+// Rota: /marca/{slug}
+elseif (preg_match('#^/marca/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
+    $slug = strtolower($matches[1]);
+    $brandData = mf_cache_get_or_set('brand_v2_' . $slug, function () use ($slug) {
+        $pdo = mf_get_pdo();
+        if (!$pdo) return '__DB_UNAVAILABLE__';
+        try {
+            $stmt = $pdo->prepare('SELECT id, name, slug, description, seo_title, seo_description FROM brands WHERE slug = ? AND is_active = 1 LIMIT 1');
+            $stmt->execute([$slug]);
+            $brand = $stmt->fetch();
+            if (!$brand) {
+                $redir = mf_lookup_slug_redirect($pdo, 'brand', $slug);
+                if ($redir) {
+                    return ['__redirect' => '/marca/' . rawurlencode($redir)];
+                }
+                return null;
+            }
+            $stmtCnt = $pdo->prepare('SELECT COUNT(*) FROM products WHERE brand_id = ? AND is_active = 1 AND deleted_at IS NULL');
+            $stmtCnt->execute([$brand['id']]);
+            $brand['products_count'] = (int) $stmtCnt->fetchColumn();
+            return $brand;
+        } catch (Throwable) {
+            return '__DB_UNAVAILABLE__';
+        }
+    });
 
-// Rotas institucionais conhecidas
-$staticMeta = [
-    '/categorias' => [
-        'title' => 'Todas as Categorias | Mistura Feminina Cosméticos',
-        'desc'  => 'Navegue pelo catálogo completo de produtos para unhas, cosméticos, esmaltes em gel, maquinários e beleza profissional na Mistura Feminina.'
-    ],
-    '/marcas' => [
-        'title' => 'Marcas Oficiais de Cosméticos e Unhas | Mistura Feminina',
-        'desc'  => 'Conheça todas as marcas profissionais parceiras disponíveis na Mistura Feminina Cosméticos.'
-    ],
-    '/promocoes' => [
-        'title' => 'Promoções e Ofertas Especiais | Mistura Feminina',
-        'desc'  => 'Descontos imperdíveis em esmaltes em gel, cabines, géis construtores e acessórios para manicure.'
-    ],
-    '/atacado' => [
-        'title' => 'Venda no Atacado e Preço por Quantidade | Mistura Feminina',
-        'desc'  => 'Condições exclusivas de atacado para revendedoras, salões de beleza e profissionais da estética de unhas.'
-    ],
-    '/contato' => [
-        'title' => 'Atendimento e Fale Conosco | Mistura Feminina',
-        'desc'  => 'Entre em contato com nossa equipe de suporte pelo WhatsApp ou e-mail. Horário comercial de segunda a sexta.'
-    ],
-];
+    if (is_array($brandData) && isset($brandData['__redirect'])) {
+        header('Location: ' . $baseUrl . $brandData['__redirect'], true, 301);
+        exit;
+    } elseif ($brandData === null) {
+        $httpStatus = 404;
+        $robotsDirective = 'noindex, nofollow';
+        $seoTitle = 'Marca não encontrada | Mistura Feminina';
+        $seoDescription = 'A marca solicitada não está disponível em nosso catálogo.';
+    } elseif (is_array($brandData)) {
+        $bName = mf_clean_str($brandData['name']);
+        $seoTitle = !empty($brandData['seo_title'])
+            ? mf_clean_str($brandData['seo_title'])
+            : "{$bName} | Mistura Feminina Cosméticos";
+        $seoDescription = !empty($brandData['seo_description'])
+            ? mf_clean_str($brandData['seo_description'])
+            : (!empty($brandData['description'])
+                ? mf_clean_str($brandData['description'])
+                : "Confira a linha de produtos {$bName} na Mistura Feminina Cosméticos com envio rápido para todo o Brasil.");
 
-if (isset($staticMeta[$path])) {
+        if ($hasFilterParams || ((int) ($brandData['products_count'] ?? 1)) === 0) {
+            $robotsDirective = 'noindex, follow';
+        }
+
+        $schemas[] = [
+            '@context' => 'https://schema.org',
+            '@type' => 'CollectionPage',
+            'name' => $bName,
+            'description' => $seoDescription,
+            'url' => $canonicalUrl,
+        ];
+    }
+}
+// Rota: /guia/{slug}
+elseif (preg_match('#^/guia/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
+    $guideSlug = strtolower($matches[1]);
+    if (isset($nailGuides[$guideSlug])) {
+        $g = $nailGuides[$guideSlug];
+        $seoType = 'article';
+        $seoTitle = $g['title'];
+        $seoDescription = $g['desc'];
+        $schemas[] = [
+            '@context' => 'https://schema.org',
+            '@type' => 'Article',
+            'headline' => $g['title'],
+            'description' => $g['desc'],
+            'url' => $canonicalUrl,
+            'datePublished' => $g['published'],
+            'publisher' => [
+                '@type' => 'Organization',
+                'name' => $brandName,
+            ],
+        ];
+    } else {
+        $httpStatus = 404;
+        $robotsDirective = 'noindex, nofollow';
+        $seoTitle = 'Guia não encontrado | Mistura Feminina';
+        $seoDescription = 'O guia solicitado não foi encontrado.';
+    }
+}
+// Rotas estáticas públicas conhecidas
+elseif (isset($staticMeta[$path])) {
     $seoTitle = $staticMeta[$path]['title'];
     $seoDescription = $staticMeta[$path]['desc'];
+    if ($hasFilterParams) {
+        $robotsDirective = 'noindex, follow';
+    }
+}
+// Páginas institucionais CMS dinâmicas: /{slug}
+elseif (preg_match('#^/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
+    $pageSlug = strtolower($matches[1]);
+    $pageData = mf_cache_get_or_set('cms_v2_' . $pageSlug, function () use ($pageSlug) {
+        $pdo = mf_get_pdo();
+        if (!$pdo) return '__DB_UNAVAILABLE__';
+        try {
+            $stmt = $pdo->prepare('SELECT slug, title, seo_title, seo_description FROM content_pages WHERE slug = ? AND is_published = 1 LIMIT 1');
+            $stmt->execute([$pageSlug]);
+            return $stmt->fetch() ?: null;
+        } catch (Throwable) {
+            return '__DB_UNAVAILABLE__';
+        }
+    });
+
+    if ($pageData === null) {
+        $httpStatus = 404;
+        $robotsDirective = 'noindex, nofollow';
+        $seoTitle = 'Página não encontrada | Mistura Feminina';
+        $seoDescription = 'O endereço solicitado não está disponível na Mistura Feminina Cosméticos.';
+    } elseif (is_array($pageData)) {
+        $pTitle = mf_clean_str($pageData['title']);
+        $seoTitle = !empty($pageData['seo_title'])
+            ? mf_clean_str($pageData['seo_title'])
+            : "{$pTitle} | Mistura Feminina Cosméticos";
+        $seoDescription = !empty($pageData['seo_description'])
+            ? mf_clean_str($pageData['seo_description'])
+            : "Informações sobre {$pTitle} na Mistura Feminina Cosméticos.";
+    }
+}
+// Qualquer outra rota não reconhecida: HTTP 404 real + noindex
+else {
+    $httpStatus = 404;
+    $robotsDirective = 'noindex, nofollow';
+    $seoTitle = 'Página não encontrada | Mistura Feminina';
+    $seoDescription = 'O endereço solicitado não está disponível na Mistura Feminina Cosméticos.';
 }
 
-// Injeção de Tags no HTML
+// 5. Injeção de Tags no HTML (marcadas com data-ssr-seo="true" para deduplicação limpa na hidratação SPA)
 $output = $rawHtml;
 
 // 1. Substitui <title>
-$output = preg_replace('/<title>.*?<\/title>/is', '<title>' . htmlspecialchars($seoTitle, ENT_QUOTES, 'UTF-8') . '</title>', $output);
+$output = preg_replace(
+    '/<title\b[^>]*>.*?<\/title>/is',
+    '<title data-ssr-seo="true">' . htmlspecialchars($seoTitle, ENT_QUOTES, 'UTF-8') . '</title>',
+    $output
+);
 
 // 2. Substitui meta description
-$metaDescTag = '<meta name="description" content="' . htmlspecialchars($seoDescription, ENT_QUOTES, 'UTF-8') . '" />';
-if (preg_match('/<meta\s+name=["\']description["\'][^>]*>/i', $output)) {
-    $output = preg_replace('/<meta\s+name=["\']description["\'][^>]*>/i', $metaDescTag, $output);
+$metaDescTag = '<meta data-ssr-seo="true" name="description" content="' . htmlspecialchars($seoDescription, ENT_QUOTES, 'UTF-8') . '" />';
+if (preg_match('/<meta\b[^>]*name=["\']description["\'][^>]*>/i', $output)) {
+    $output = preg_replace('/<meta\b[^>]*name=["\']description["\'][^>]*>/i', $metaDescTag, $output);
 } else {
     $output = str_replace('</head>', "  {$metaDescTag}\n</head>", $output);
 }
 
-// 3. Substitui link canonical (ESTRITO: nunca aponta para home em rotas internas!)
-$canonicalTag = '<link rel="canonical" href="' . htmlspecialchars($canonicalUrl, ENT_QUOTES, 'UTF-8') . '" />';
-if (preg_match('/<link\s+rel=["\']canonical["\'][^>]*>/i', $output)) {
-    $output = preg_replace('/<link\s+rel=["\']canonical["\'][^>]*>/i', $canonicalTag, $output);
+// 3. Substitui ou injeta meta robots alinhada ao X-Robots-Tag
+$metaRobotsTag = '<meta data-ssr-seo="true" name="robots" content="' . htmlspecialchars($robotsDirective, ENT_QUOTES, 'UTF-8') . '" />';
+if (preg_match('/<meta\b[^>]*name=["\']robots["\'][^>]*>/i', $output)) {
+    $output = preg_replace('/<meta\b[^>]*name=["\']robots["\'][^>]*>/i', $metaRobotsTag, $output);
 } else {
-    $output = str_replace('</head>', "  {$canonicalTag}\n</head>", $output);
+    $output = str_replace('</head>', "  {$metaRobotsTag}\n</head>", $output);
 }
 
-// 4. OpenGraph & Twitter
+// 4. Substitui link canonical (omitido em 404; estrito nas demais rotas)
+if ($httpStatus === 404) {
+    $output = preg_replace('/<link\b[^>]*rel=["\']canonical["\'][^>]*>\s*/i', '', $output);
+} else {
+    $canonicalTag = '<link data-ssr-seo="true" rel="canonical" href="' . htmlspecialchars($canonicalUrl, ENT_QUOTES, 'UTF-8') . '" />';
+    if (preg_match('/<link\b[^>]*rel=["\']canonical["\'][^>]*>/i', $output)) {
+        $output = preg_replace('/<link\b[^>]*rel=["\']canonical["\'][^>]*>/i', $canonicalTag, $output);
+    } else {
+        $output = str_replace('</head>', "  {$canonicalTag}\n</head>", $output);
+    }
+}
+
+// 5. OpenGraph & Twitter
 $ogTags = [
     'og:title' => $seoTitle,
     'og:description' => $seoDescription,
@@ -437,10 +854,10 @@ if ($isProduct && $productPrice !== null) {
 }
 
 foreach ($ogTags as $prop => $val) {
-    $isOg = str_starts_with($prop, 'og:');
+    $isOg = str_starts_with($prop, 'og:') || str_starts_with($prop, 'product:');
     $attr = $isOg ? 'property' : 'name';
-    $newTag = '<meta ' . $attr . '="' . htmlspecialchars($prop) . '" content="' . htmlspecialchars($val, ENT_QUOTES, 'UTF-8') . '" />';
-    $pattern = '/<meta\s+' . $attr . '=["\']' . preg_quote($prop, '/') . '["\'][^>]*>/i';
+    $newTag = '<meta data-ssr-seo="true" ' . $attr . '="' . htmlspecialchars($prop) . '" content="' . htmlspecialchars($val, ENT_QUOTES, 'UTF-8') . '" />';
+    $pattern = '/<meta\b[^>]*' . $attr . '=["\']' . preg_quote($prop, '/') . '["\'][^>]*>/i';
     if (preg_match($pattern, $output)) {
         $output = preg_replace($pattern, $newTag, $output);
     } else {
@@ -448,16 +865,16 @@ foreach ($ogTags as $prop => $val) {
     }
 }
 
-// 5. Injeta Schema.org JSON-LD
+// 6. Injeta Schema.org JSON-LD
 if (!empty($schemas)) {
     $jsonLdBlock = '';
     foreach ($schemas as $s) {
-        $jsonLdBlock .= "\n    <script type=\"application/ld+json\">\n" . json_encode($s, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n    </script>";
+        $jsonLdBlock .= "\n    <script data-ssr-seo=\"true\" type=\"application/ld+json\">\n" . json_encode($s, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n    </script>";
     }
     $output = str_replace('</head>', "{$jsonLdBlock}\n</head>", $output);
 }
 
-// 6. Injeta conteúdo semântico no <noscript> ou corpo para Googlebot ler no primeiro GET
+// 7. Injeta conteúdo semântico no <noscript> para renderizadores estáticos
 if (!empty($semanticBody)) {
     if (str_contains($output, '<noscript>')) {
         $output = preg_replace('/<noscript>.*?<\/noscript>/is', "<noscript>{$semanticBody}</noscript>", $output);
@@ -466,10 +883,11 @@ if (!empty($semanticBody)) {
     }
 }
 
-// Entrega cabeçalhos HTTP estritos
+// Entrega código HTTP e cabeçalhos SEO estritos
+http_response_code($httpStatus);
 header('Content-Type: text/html; charset=UTF-8');
-header('X-Robots-Tag: index, follow');
-header('X-SEO-Gateway: MisturaFeminina-Prerender/1.0');
+header('X-Robots-Tag: ' . $robotsDirective);
+header('X-SEO-Gateway: MisturaFeminina-Prerender/2.0');
 
 echo $output;
 exit;

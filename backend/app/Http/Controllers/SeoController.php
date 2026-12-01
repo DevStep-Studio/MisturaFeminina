@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Domain\Catalog\Services\CategoryHierarchyService;
 use App\Domain\Marketing\Services\GoogleMerchantFeedService;
 use App\Models\Brand;
 use App\Models\Category;
@@ -54,15 +55,19 @@ class SeoController extends Controller
                 ['loc' => $base.'/novidades'],
                 ['loc' => $base.'/contato'],
                 ['loc' => $base.'/atacado'],
-                ['loc' => $base.'/rastrear-pedido'],
             ];
+
+            $visibleCategorySlugs = array_flip(app(CategoryHierarchyService::class)->getVisibleCategorySlugs());
 
             $activeCats = Category::query()
                 ->where('is_active', true)
                 ->get(['id', 'parent_id', 'slug', 'updated_at'])
                 ->keyBy('id');
 
-            $activeCats->each(function (Category $c) use (&$urls, $base, $activeCats): void {
+            $activeCats->each(function (Category $c) use (&$urls, $base, $activeCats, $visibleCategorySlugs): void {
+                if (! isset($visibleCategorySlugs[$c->slug])) {
+                    return;
+                }
                 $cursor = $c;
                 $visited = [];
                 while ($cursor->parent_id !== null) {
@@ -82,12 +87,16 @@ class SeoController extends Controller
                 ];
             });
 
-            Brand::query()->where('is_active', true)->get(['slug', 'updated_at'])->each(function (Brand $b) use (&$urls, $base): void {
-                $urls[] = [
-                    'loc' => $base.'/marca/'.$b->slug,
-                    'lastmod' => $b->updated_at?->toAtomString(),
-                ];
-            });
+            Brand::query()
+                ->where('is_active', true)
+                ->whereHas('products', fn ($q) => $q->where('is_active', true))
+                ->get(['slug', 'updated_at'])
+                ->each(function (Brand $b) use (&$urls, $base): void {
+                    $urls[] = [
+                        'loc' => $base.'/marca/'.$b->slug,
+                        'lastmod' => $b->updated_at?->toAtomString(),
+                    ];
+                });
 
             Product::query()->where('is_active', true)->get(['slug', 'updated_at'])->each(function (Product $p) use (&$urls, $base): void {
                 $urls[] = [
@@ -144,6 +153,7 @@ class SeoController extends Controller
             'Allow: /storage/',
             'Allow: /api/v1/storefront/',
             'Allow: /api/v1/catalog/',
+            'Allow: /index.php?',
             'Allow: /*.css$',
             'Allow: /*.js$',
             'Allow: /*.png$',
@@ -160,6 +170,8 @@ class SeoController extends Controller
             'Disallow: /carrinho',
             'Disallow: /favoritos',
             'Disallow: /minha-conta',
+            'Disallow: /minha-reposicao',
+            'Disallow: /rastrear-pedido',
             'Disallow: /pedido/',
             'Disallow: /login',
             'Disallow: /entrar',

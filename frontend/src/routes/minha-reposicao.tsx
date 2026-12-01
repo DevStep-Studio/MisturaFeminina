@@ -14,6 +14,7 @@ import { LoadingState } from "@/components/feedback/loading-state";
 import { session } from "@/security/session";
 import { ApiError } from "@/lib/api";
 import { formatCents } from "@/lib/format";
+import { seoHead } from "@/lib/seo";
 import {
   addReplenishmentListToCart,
   createReplenishmentList,
@@ -38,6 +39,13 @@ import type {
 } from "@/features/storefront/types";
 
 export const Route = createFileRoute("/minha-reposicao")({
+  head: () =>
+    seoHead({
+      title: "Minha Lista de Reposição",
+      description: "Gerencie sua lista de reposição de bancada na Mistura Feminina.",
+      path: "/minha-reposicao",
+      noindex: true,
+    }),
   component: MinhaReposicaoPage,
 });
 

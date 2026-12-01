@@ -1,9 +1,37 @@
+import { onCleanup, onMount } from "solid-js";
 import { Link } from "@tanstack/solid-router";
 import ShieldAlert from "lucide-solid/icons/shield-exclamation-point";
 import FileQuestion from "lucide-solid/icons/file-question-mark";
 import ArrowLeft from "lucide-solid/icons/arrow-left";
 import { StatePanel, stateActionClass } from "../feedback/state-panel";
 export function StatusPage(props: { status: 403 | 404 }) {
+  onMount(() => {
+    if (typeof document === "undefined") return;
+    document.title =
+      props.status === 403
+        ? "Acesso negado | Mistura Feminina"
+        : "Página não encontrada | Mistura Feminina";
+    let robotsMeta = document.head.querySelector<HTMLMetaElement>(
+      'meta[name="robots"]',
+    );
+    const created = !robotsMeta;
+    const prevContent = robotsMeta?.getAttribute("content") ?? null;
+    if (!robotsMeta) {
+      robotsMeta = document.createElement("meta");
+      robotsMeta.setAttribute("name", "robots");
+      document.head.appendChild(robotsMeta);
+    }
+    robotsMeta.setAttribute("content", "noindex, nofollow");
+    onCleanup(() => {
+      if (!robotsMeta) return;
+      if (created) {
+        robotsMeta.remove();
+      } else if (prevContent !== null) {
+        robotsMeta.setAttribute("content", prevContent);
+      }
+    });
+  });
+
   return (
     <StatePanel
       heading="h1"

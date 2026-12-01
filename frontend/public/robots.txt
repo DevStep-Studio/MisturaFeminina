@@ -4,6 +4,7 @@ Allow: /assets/
 Allow: /storage/
 Allow: /api/v1/storefront/
 Allow: /api/v1/catalog/
+Allow: /index.php?
 Allow: /*.css$
 Allow: /*.js$
 Allow: /*.png$
@@ -20,6 +21,8 @@ Disallow: /checkout
 Disallow: /carrinho
 Disallow: /favoritos
 Disallow: /minha-conta
+Disallow: /minha-reposicao
+Disallow: /rastrear-pedido
 Disallow: /pedido/
 Disallow: /login
 Disallow: /entrar

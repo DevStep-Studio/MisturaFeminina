@@ -21,6 +21,16 @@ ErrorDocument 404 default
 
 RewriteEngine On
 
+# Canonicalizar host sem www e sempre em HTTPS (evita duplicação, erros de CORS e Soft 404 em www.)
+RewriteCond %{HTTP_HOST} ^www\.misturafeminina\.com\.br$ [NC]
+RewriteRule ^(.*)$ https://misturafeminina.com.br/$1 [R=301,L]
+
+# Redirecionar /home e /index.php sem query string para a raiz canônica (sem loop interno)
+RewriteCond %{THE_REQUEST} \s/+index\.php(?:\s|HTTP/) [NC]
+RewriteCond %{QUERY_STRING} ^$
+RewriteRule ^index\.php$ https://misturafeminina.com.br/ [R=301,L]
+RewriteRule ^home/?$ https://misturafeminina.com.br/ [R=301,L]
+
 # Gateway dinâmico do sitemap: entrega o XML oficial atualizado da API
 RewriteRule ^sitemap\.xml$ sitemap.php [L]
 

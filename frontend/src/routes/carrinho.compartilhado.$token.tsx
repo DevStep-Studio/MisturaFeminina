@@ -9,10 +9,18 @@ import { StoreShell } from "@/features/storefront/components/StoreShell";
 import { LoadingState } from "@/components/feedback/loading-state";
 import { ApiError, api } from "@/lib/api";
 import { formatCents } from "@/lib/format";
+import { seoHead } from "@/lib/seo";
 import { importSharedCart, storefrontStore } from "@/features/storefront/store";
 import type { SharedCartData } from "@/features/storefront/types";
 
 export const Route = createFileRoute("/carrinho/compartilhado/$token")({
+  head: ({ params }) =>
+    seoHead({
+      title: "Carrinho Compartilhado",
+      description: "Visualize e importe itens de um carrinho compartilhado.",
+      path: `/carrinho/compartilhado/${params.token}`,
+      noindex: true,
+    }),
   component: SharedCartPage,
 });
 

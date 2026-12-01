@@ -16,7 +16,10 @@ export const Route = createFileRoute("/marca/$slug")({
       if (err instanceof ApiError && err.status === 301 && err.redirectTo) {
         throw redirect({ to: err.redirectTo, replace: true });
       }
-      return null;
+      if (err instanceof ApiError && err.status === 404) {
+        return null;
+      }
+      return undefined;
     }
   },
   head: ({ loaderData, params }) => {
@@ -29,7 +32,7 @@ export const Route = createFileRoute("/marca/$slug")({
         brand?.description ||
         `Confira a linha completa de produtos ${name} na Mistura Feminina. Conheça as opções e compre com envio para todo o Brasil.`,
       path: `/marca/${params.slug}`,
-      noindex: !brand,
+      noindex: loaderData === null,
       jsonLd: buildBreadcrumbSchema([
         { name: "Início", path: "/" },
         { name: "Marcas", path: "/marcas" },

@@ -17,6 +17,7 @@ export const Route = createFileRoute("/rastrear-pedido")({
       description:
         "Consulte o status, pagamento e código de rastreio do seu pedido.",
       path: "/rastrear-pedido",
+      noindex: true,
     }),
   component: TrackOrderPage,
 });

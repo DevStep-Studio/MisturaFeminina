@@ -2,6 +2,7 @@ import { LoadingState } from "../components/feedback/loading-state";
 import { createRouter } from "@tanstack/solid-router";
 import { routeTree } from "../routeTree.gen";
 import { initializeAnalytics, trackPageView } from "../monitoring/analytics";
+import { dedupeSsrSeoTags } from "../lib/seo";
 import { getCurrentUser } from "../security/auth";
 import { resetSession, session } from "../security/session";
 
@@ -21,9 +22,12 @@ declare module "@tanstack/solid-router" {
 
 export function initializeNavigation() {
   const disposeAnalytics = initializeAnalytics();
-  const unsubscribe = router.subscribe("onResolved", ({ toLocation }) =>
-    trackPageView(toLocation.pathname),
-  );
+  const unsubscribe = router.subscribe("onResolved", ({ toLocation }) => {
+    trackPageView(toLocation.pathname);
+    requestAnimationFrame(() => {
+      dedupeSsrSeoTags();
+    });
+  });
   let revalidating: Promise<void> | undefined;
   const revalidate = () => {
     if (session.status() === "locked") return;

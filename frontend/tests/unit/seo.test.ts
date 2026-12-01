@@ -4,6 +4,7 @@ import {
   buildCollectionPageSchema,
   buildFaqSchema,
   buildProductSchema,
+  dedupeSsrSeoTags,
   seoHead,
   stripHtml,
 } from "../../src/lib/seo";
@@ -140,6 +141,34 @@ describe("publicPages", () => {
     expect(paths).not.toContain("/login");
     expect(paths).not.toContain("/app");
     expect(paths).not.toContain("/checkout");
+    expect(paths).not.toContain("/rastrear-pedido");
+  });
+});
+
+describe("dedupeSsrSeoTags", () => {
+  it("removes SSR tags only when active SPA tags of the same kind exist", () => {
+    if (typeof document === "undefined") {
+      expect(dedupeSsrSeoTags(undefined)).toBe(0);
+      return;
+    }
+    const fakeDoc = document.implementation.createHTMLDocument("test");
+    fakeDoc.head.innerHTML = `
+      <title data-ssr-seo="true">Old SSR Title</title>
+      <title>New SPA Title</title>
+      <meta data-ssr-seo="true" name="description" content="SSR desc" />
+      <meta name="description" content="SPA desc" />
+      <meta data-ssr-seo="true" name="robots" content="index, follow" />
+      <link data-ssr-seo="true" rel="canonical" href="https://misturafeminina.com.br/a" />
+      <link rel="canonical" href="https://misturafeminina.com.br/b" />
+    `;
+    const removed = dedupeSsrSeoTags(fakeDoc);
+    expect(removed).toBe(3);
+    expect(fakeDoc.head.querySelectorAll("title")).toHaveLength(1);
+    expect(fakeDoc.head.querySelector("title")?.textContent).toBe("New SPA Title");
+    expect(fakeDoc.head.querySelectorAll('meta[name="description"]')).toHaveLength(1);
+    expect(fakeDoc.head.querySelectorAll('link[rel="canonical"]')).toHaveLength(1);
+    // Robots had no SPA replacement, so SSR robots tag must be preserved
+    expect(fakeDoc.head.querySelectorAll('meta[name="robots"]')).toHaveLength(1);
   });
 });
 

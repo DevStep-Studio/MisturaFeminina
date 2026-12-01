@@ -38,7 +38,10 @@ export const Route = createFileRoute("/categoria/$slug")({
       if (err instanceof ApiError && err.status === 301 && err.redirectTo) {
         throw redirect({ to: err.redirectTo, replace: true });
       }
-      return null;
+      if (err instanceof ApiError && err.status === 404) {
+        return null;
+      }
+      return undefined;
     }
   },
   head: ({ loaderData, params }) => {
@@ -81,7 +84,7 @@ export const Route = createFileRoute("/categoria/$slug")({
       title,
       description,
       path: `/categoria/${params.slug}`,
-      noindex: !cat,
+      noindex: loaderData === null,
       jsonLd: schemas,
     });
   },

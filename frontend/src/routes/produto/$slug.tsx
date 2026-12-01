@@ -117,7 +117,10 @@ export const Route = createFileRoute("/produto/$slug")({
       if (err instanceof ApiError && err.status === 301 && err.redirectTo) {
         throw redirect({ to: err.redirectTo, replace: true });
       }
-      return null;
+      if (err instanceof ApiError && err.status === 404) {
+        return null;
+      }
+      return undefined;
     }
   },
   head: ({ loaderData, params }) => {
@@ -199,7 +202,7 @@ export const Route = createFileRoute("/produto/$slug")({
       type: "product",
       price: effectivePriceStr,
       currency: "BRL",
-      noindex: !p,
+      noindex: loaderData === null,
       jsonLd: p
         ? [
             buildProductSchema({

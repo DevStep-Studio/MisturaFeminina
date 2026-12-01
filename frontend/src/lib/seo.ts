@@ -423,3 +423,45 @@ export function seoHead(options: SeoOptions) {
     })),
   };
 }
+
+/**
+ * Removes server-rendered `[data-ssr-seo="true"]` tags from `document.head`
+ * once TanStack Router's `<HeadContent />` has rendered a replacement of the same kind,
+ * preventing duplicate `<title>`, `<meta name="description">`, `<link rel="canonical">`,
+ * `<meta name="robots">`, OpenGraph/Twitter tags, and JSON-LD blocks.
+ */
+export function dedupeSsrSeoTags(doc: Document | undefined = typeof document !== "undefined" ? document : undefined): number {
+  if (!doc?.head) return 0;
+  let removed = 0;
+
+  const removeIfReplaced = (ssrSelector: string, activeSelector: string) => {
+    const active = doc.head.querySelectorAll(activeSelector);
+    if (active.length === 0) return;
+    for (const el of Array.from(doc.head.querySelectorAll(ssrSelector))) {
+      el.remove();
+      removed++;
+    }
+  };
+
+  removeIfReplaced('title[data-ssr-seo="true"]', 'title:not([data-ssr-seo="true"])');
+  removeIfReplaced('meta[data-ssr-seo="true"][name="description"]', 'meta[name="description"]:not([data-ssr-seo="true"])');
+  removeIfReplaced('meta[data-ssr-seo="true"][name="robots"]', 'meta[name="robots"]:not([data-ssr-seo="true"])');
+  removeIfReplaced('link[data-ssr-seo="true"][rel="canonical"]', 'link[rel="canonical"]:not([data-ssr-seo="true"])');
+  removeIfReplaced('script[data-ssr-seo="true"][type="application/ld+json"]', 'script[type="application/ld+json"]:not([data-ssr-seo="true"])');
+
+  for (const ssrMeta of Array.from(doc.head.querySelectorAll('meta[data-ssr-seo="true"][property], meta[data-ssr-seo="true"][name^="twitter:"]'))) {
+    const prop = ssrMeta.getAttribute("property");
+    const name = ssrMeta.getAttribute("name");
+    const selector = prop
+      ? `meta[property="${prop}"]:not([data-ssr-seo="true"])`
+      : name
+        ? `meta[name="${name}"]:not([data-ssr-seo="true"])`
+        : "";
+    if (selector && doc.head.querySelector(selector)) {
+      ssrMeta.remove();
+      removed++;
+    }
+  }
+
+  return removed;
+}

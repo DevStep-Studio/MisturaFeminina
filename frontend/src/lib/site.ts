@@ -77,10 +77,4 @@ export const publicPages: Record<
     description:
       "Entre em contato com a equipe da Mistura Feminina Cosméticos. Atendimento rápido via WhatsApp e e-mail para todo o Brasil.",
   },
-  rastrear: {
-    path: "/rastrear-pedido",
-    title: "Rastrear Pedido — Mistura Feminina Cosméticos",
-    description:
-      "Consulte o status, pagamento e código de rastreio do seu pedido.",
-  },
 };

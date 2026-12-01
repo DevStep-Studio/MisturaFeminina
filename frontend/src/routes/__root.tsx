@@ -10,17 +10,8 @@ import { ErrorState } from "../components/errors/error-state";
 import { StatusPage } from "../components/errors/status-page";
 import { LoadingState } from "../components/feedback/loading-state";
 import { reportError } from "../monitoring/error-handler";
-import { seoHead } from "../lib/seo";
+
 export const Route = createRootRoute({
-  head: () => ({
-    ...seoHead({
-      title: "Página não encontrada",
-      description: "O endereço solicitado não está disponível.",
-      path: "/404",
-      noindex: true,
-    }),
-    links: [],
-  }),
   component: () => (
     <>
       <HeadContent />
