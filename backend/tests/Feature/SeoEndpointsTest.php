@@ -182,3 +182,41 @@ test('merchant feed handles multi-variant products with item_group_id and exclud
         // NÃO deve conter o produto com preço zero
         ->not->toContain('TEST-ZERO-PRICE');
 });
+
+test('unified legacy product slugs return 301 redirect to canonical parent product', function (): void {
+    $parent = \App\Models\Product::create([
+        'name' => 'Gel Any Lovy',
+        'slug' => 'gel-any-lovy',
+        'sku' => 'TEST-GEL-ANY-LOVY',
+        'price_cents' => 3990,
+        'cost_cents' => 1500,
+        'weight_grams' => 150,
+        'product_type' => \App\Domain\Shared\Enums\ProductType::Variable,
+        'has_variants' => true,
+        'is_active' => true,
+    ]);
+
+    $response = $this->getJson('/api/v1/catalog/products/gel-any-lovy-cover-nude');
+
+    $response->assertStatus(301);
+    $response->assertJson(['redirect_to' => '/produto/'.$parent->slug]);
+    expect(\App\Models\SlugRedirect::query()
+        ->where('entity_type', 'product')
+        ->where('old_slug', 'gel-any-lovy-cover-nude')
+        ->where('new_slug', 'gel-any-lovy')
+        ->exists())->toBeTrue();
+});
+
+test('storefront bootstrap excludes brands with zero active products', function (): void {
+    \App\Models\Brand::create([
+        'name' => 'Marca Sem Produtos Teste',
+        'slug' => 'marca-sem-produtos-teste',
+        'is_active' => true,
+    ]);
+
+    $response = $this->getJson('/api/v1/storefront/bootstrap');
+    $response->assertOk();
+    $slugs = collect($response->json('data.brands'))->pluck('slug')->all();
+
+    expect($slugs)->not->toContain('marca-sem-produtos-teste');
+});

@@ -315,6 +315,65 @@ class CatalogController extends Controller
             if ($redirect) {
                 return response()->json(['redirect_to' => '/produto/'.$redirect->new_slug], 301);
             }
+
+            // Fallback de compatibilidade para slugs antigos de produtos simples unificados em produtos variáveis
+            $legacyProductMap = [
+                'unhas-posticas-bailarina-kaisa-transparente' => 'unhas-posticas-bailarina-kaisa',
+                'unhas-posticas-bailarina-kaisa-leitosa' => 'unhas-posticas-bailarina-kaisa',
+                'unhas-posticas-shoyy-leitosa' => 'unhas-posticas-shoyy',
+                'unhas-posticas-shoyy-transparente' => 'unhas-posticas-shoyy',
+                'pincel-para-gel-no-2' => 'pincel-para-gel',
+                'pincel-para-gel-no-4' => 'pincel-para-gel',
+                'pincel-para-gel-no-6' => 'pincel-para-gel',
+                'algodao-apolo-250-g' => 'algodao-apolo',
+                'algodao-apolo-500-g' => 'algodao-apolo',
+                'algodao-em-disco-apolo-35-g' => 'algodao-em-disco-apolo',
+                'algodao-em-disco-apolo-70-g' => 'algodao-em-disco-apolo',
+                'acetona-radar-100-ml' => 'acetona-radar',
+                'acetona-radar-200-ml' => 'acetona-radar',
+                'acetona-radar-500-ml' => 'acetona-radar',
+                'acetona-stork-100-ml' => 'acetona-stork',
+                'acetona-stork-200-ml' => 'acetona-stork',
+                'acetona-stork-500-ml' => 'acetona-stork',
+                'removedor-de-esmalte-sem-acetona-stork-100-ml' => 'removedor-de-esmalte-sem-acetona-stork',
+                'removedor-de-esmalte-sem-acetona-stork-200-ml' => 'removedor-de-esmalte-sem-acetona-stork',
+                'removedor-de-esmalte-sem-acetona-stork-500-ml' => 'removedor-de-esmalte-sem-acetona-stork',
+                'porta-acetona-pequeno' => 'porta-acetona',
+                'porta-acetona-grande' => 'porta-acetona',
+                'molde-f1-kaisa-quadrada' => 'molde-f1-kaisa',
+                'molde-f1-kaisa-bailarina' => 'molde-f1-kaisa',
+                'molde-f1-kaisa-modelos-diversos' => 'molde-f1-kaisa',
+                'molde-f1-kaisa-mandorla' => 'molde-f1-kaisa',
+                'gel-any-lovy-cover-nude' => 'gel-any-lovy',
+                'gel-any-lovy-natural' => 'gel-any-lovy',
+                'gel-any-lovy-nude' => 'gel-any-lovy',
+                'gel-any-lovy-base' => 'gel-any-lovy',
+                'gel-any-lovy-cover' => 'gel-any-lovy',
+                'cilios-tufinho-8-mm' => 'cilios-tufinho',
+                'cilios-tufinho-10-mm' => 'cilios-tufinho',
+                'cilios-tufinho-12-mm' => 'cilios-tufinho',
+                'cilios-tufinho-14-mm' => 'cilios-tufinho',
+                'cilios-new-show-30p40p50p-10-mm' => 'cilios-new-show-30p-40p-50p',
+                'cilios-new-show-30p40p50p-12-mm' => 'cilios-new-show-30p-40p-50p',
+                'cilios-new-show-30p40p50p-14-mm' => 'cilios-new-show-30p-40p-50p',
+            ];
+
+            if (isset($legacyProductMap[$slug])) {
+                $targetSlug = $legacyProductMap[$slug];
+                $targetProd = Product::query()->where('slug', $targetSlug)->where('is_active', true)->first();
+                if ($targetProd) {
+                    try {
+                        SlugRedirect::query()->firstOrCreate(
+                            ['entity_type' => 'product', 'old_slug' => $slug],
+                            ['new_slug' => $targetSlug]
+                        );
+                    } catch (\Throwable) {
+                    }
+
+                    return response()->json(['redirect_to' => '/produto/'.$targetSlug], 301);
+                }
+            }
+
             abort(404, 'Produto não encontrado.');
         }
 

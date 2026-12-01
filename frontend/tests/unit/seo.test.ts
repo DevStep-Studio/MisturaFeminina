@@ -5,6 +5,7 @@ import {
   buildFaqSchema,
   buildProductSchema,
   dedupeSsrSeoTags,
+  hasCatalogFilterParams,
   seoHead,
   stripHtml,
 } from "../../src/lib/seo";
@@ -58,6 +59,32 @@ describe("seoHead", () => {
     );
     expect(titleMeta?.title).toBe("Meu Carrinho | Mistura Feminina");
     expect(robotsMeta?.content).toBe("noindex, nofollow");
+  });
+
+  it("supports explicit robots directive (noindex, follow) for empty categories and filtered URLs", () => {
+    const head = seoHead({
+      title: "X&D",
+      description: "Categoria sem produtos ativos no momento",
+      path: "/categoria/esmalte-em-gel-xd",
+      robots: "noindex, follow",
+    });
+
+    const robotsMeta = head.meta.find(
+      (m) => "name" in m && m.name === "robots",
+    );
+    expect(robotsMeta?.content).toBe("noindex, follow");
+  });
+});
+
+describe("hasCatalogFilterParams", () => {
+  it("detects filter, facet, sort and deep pagination query params", () => {
+    expect(hasCatalogFilterParams("")).toBe(false);
+    expect(hasCatalogFilterParams("?page=1")).toBe(false);
+    expect(hasCatalogFilterParams("?variant=168")).toBe(false);
+    expect(hasCatalogFilterParams("?sort=price_asc")).toBe(true);
+    expect(hasCatalogFilterParams("?brand=any-lovy")).toBe(true);
+    expect(hasCatalogFilterParams("?page=2")).toBe(true);
+    expect(hasCatalogFilterParams("?attr_cor=nude")).toBe(true);
   });
 });
 

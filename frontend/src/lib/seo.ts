@@ -51,8 +51,46 @@ export interface SeoOptions {
   price?: string;
   currency?: string;
   noindex?: boolean;
+  robots?: string;
   googleSiteVerification?: string;
   jsonLd?: Record<string, unknown> | Array<Record<string, unknown>>;
+}
+
+const CATALOG_FILTER_PARAMS = [
+  "q",
+  "collection",
+  "sort",
+  "min_price",
+  "max_price",
+  "brand",
+  "brands",
+  "category",
+  "categories",
+  "in_stock",
+];
+
+/**
+ * Returns true when the current URL query string contains catalog facet/filter
+ * or deep-pagination parameters that should stay `noindex, follow` (matching
+ * `frontend/public/index.php`).
+ */
+export function hasCatalogFilterParams(
+  search: string | undefined = typeof window !== "undefined"
+    ? window.location.search
+    : "",
+): boolean {
+  if (!search) return false;
+  const params = new URLSearchParams(search);
+  for (const key of CATALOG_FILTER_PARAMS) {
+    const val = params.get(key);
+    if (val !== null && val.trim() !== "") return true;
+  }
+  const page = Number(params.get("page") || "0");
+  if (Number.isFinite(page) && page > 1) return true;
+  for (const [key, val] of params.entries()) {
+    if (key.startsWith("attr_") && val.trim() !== "") return true;
+  }
+  return false;
 }
 
 export function buildOrganizationSchema(overrides?: {
@@ -387,9 +425,10 @@ export function seoHead(options: SeoOptions) {
       {
         name: "robots",
         content:
-          options.noindex || !site.indexable
+          options.robots ??
+          (options.noindex || !site.indexable
             ? "noindex, nofollow"
-            : "index, follow",
+            : "index, follow"),
       },
       ...(verification
         ? [{ name: "google-site-verification", content: verification }]

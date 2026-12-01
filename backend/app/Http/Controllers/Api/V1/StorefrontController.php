@@ -110,6 +110,7 @@ class StorefrontController extends Controller
 
         $brands = Brand::query()
             ->where('is_active', true)
+            ->whereHas('products', fn ($q) => $q->where('is_active', true))
             ->orderByDesc('is_featured')
             ->orderBy('name')
             ->limit(20)

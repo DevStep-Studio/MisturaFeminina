@@ -261,6 +261,14 @@ foreach ($filterParams as $fp) {
 if (!$hasFilterParams && isset($_GET['page']) && (int) $_GET['page'] > 1) {
     $hasFilterParams = true;
 }
+if (!$hasFilterParams) {
+    foreach ($_GET as $paramKey => $paramVal) {
+        if (str_starts_with((string) $paramKey, 'attr_') && is_string($paramVal) && trim($paramVal) !== '') {
+            $hasFilterParams = true;
+            break;
+        }
+    }
+}
 
 // Prefixos privados, transacionais, conta, busca e utilitários (SEMPRE noindex, nofollow)
 $privateExact = [
@@ -311,6 +319,48 @@ $legacyCategoryRedirects = [
     'acessorios-pro' => '/categoria/maquinarios',
     'unhas-e-esmalteria' => '/categoria/acessorios',
     'esmaltes-em-gel' => '/categoria/esmalte-em-gel',
+];
+
+// Redirecionamentos 301 de produtos simples unificados em produtos variáveis ativos (alinhados a CatalogController)
+$legacyProductRedirects = [
+    'unhas-posticas-bailarina-kaisa-transparente' => '/produto/unhas-posticas-bailarina-kaisa',
+    'unhas-posticas-bailarina-kaisa-leitosa' => '/produto/unhas-posticas-bailarina-kaisa',
+    'unhas-posticas-shoyy-leitosa' => '/produto/unhas-posticas-shoyy',
+    'unhas-posticas-shoyy-transparente' => '/produto/unhas-posticas-shoyy',
+    'pincel-para-gel-no-2' => '/produto/pincel-para-gel',
+    'pincel-para-gel-no-4' => '/produto/pincel-para-gel',
+    'pincel-para-gel-no-6' => '/produto/pincel-para-gel',
+    'algodao-apolo-250-g' => '/produto/algodao-apolo',
+    'algodao-apolo-500-g' => '/produto/algodao-apolo',
+    'algodao-em-disco-apolo-35-g' => '/produto/algodao-em-disco-apolo',
+    'algodao-em-disco-apolo-70-g' => '/produto/algodao-em-disco-apolo',
+    'acetona-radar-100-ml' => '/produto/acetona-radar',
+    'acetona-radar-200-ml' => '/produto/acetona-radar',
+    'acetona-radar-500-ml' => '/produto/acetona-radar',
+    'acetona-stork-100-ml' => '/produto/acetona-stork',
+    'acetona-stork-200-ml' => '/produto/acetona-stork',
+    'acetona-stork-500-ml' => '/produto/acetona-stork',
+    'removedor-de-esmalte-sem-acetona-stork-100-ml' => '/produto/removedor-de-esmalte-sem-acetona-stork',
+    'removedor-de-esmalte-sem-acetona-stork-200-ml' => '/produto/removedor-de-esmalte-sem-acetona-stork',
+    'removedor-de-esmalte-sem-acetona-stork-500-ml' => '/produto/removedor-de-esmalte-sem-acetona-stork',
+    'porta-acetona-pequeno' => '/produto/porta-acetona',
+    'porta-acetona-grande' => '/produto/porta-acetona',
+    'molde-f1-kaisa-quadrada' => '/produto/molde-f1-kaisa',
+    'molde-f1-kaisa-bailarina' => '/produto/molde-f1-kaisa',
+    'molde-f1-kaisa-modelos-diversos' => '/produto/molde-f1-kaisa',
+    'molde-f1-kaisa-mandorla' => '/produto/molde-f1-kaisa',
+    'gel-any-lovy-cover-nude' => '/produto/gel-any-lovy',
+    'gel-any-lovy-natural' => '/produto/gel-any-lovy',
+    'gel-any-lovy-nude' => '/produto/gel-any-lovy',
+    'gel-any-lovy-base' => '/produto/gel-any-lovy',
+    'gel-any-lovy-cover' => '/produto/gel-any-lovy',
+    'cilios-tufinho-8-mm' => '/produto/cilios-tufinho',
+    'cilios-tufinho-10-mm' => '/produto/cilios-tufinho',
+    'cilios-tufinho-12-mm' => '/produto/cilios-tufinho',
+    'cilios-tufinho-14-mm' => '/produto/cilios-tufinho',
+    'cilios-new-show-30p40p50p-10-mm' => '/produto/cilios-new-show-30p-40p-50p',
+    'cilios-new-show-30p40p50p-12-mm' => '/produto/cilios-new-show-30p-40p-50p',
+    'cilios-new-show-30p40p50p-14-mm' => '/produto/cilios-new-show-30p-40p-50p',
 ];
 
 // Guias oficiais (alinhados a nailGuidesData.ts)
@@ -390,8 +440,12 @@ if ($isPrivateRoute) {
 }
 // Rota: /produto/{slug}
 elseif (preg_match('#^/produto/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
-    $slug = $matches[1];
-    $prodData = mf_cache_get_or_set('prod_v2_' . $slug, function () use ($slug) {
+    $slug = strtolower($matches[1]);
+    if (isset($legacyProductRedirects[$slug])) {
+        header('Location: ' . $baseUrl . $legacyProductRedirects[$slug], true, 301);
+        exit;
+    }
+    $prodData = mf_cache_get_or_set('prod_v3_' . $slug, function () use ($slug) {
         $pdo = mf_get_pdo();
         if (!$pdo) return '__DB_UNAVAILABLE__';
         try {
@@ -415,7 +469,7 @@ elseif (preg_match('#^/produto/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
             }
 
             $stmtCat = $pdo->prepare('
-                SELECT c.name, c.slug
+                SELECT c.id, c.name, c.slug
                 FROM categories c
                 JOIN category_product cp ON cp.category_id = c.id
                 WHERE cp.product_id = ?
@@ -432,8 +486,25 @@ elseif (preg_match('#^/produto/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
             $stmtStock->execute([$p['id']]);
             $stock = (int) $stmtStock->fetchColumn();
 
+            $related = [];
+            if (!empty($cats)) {
+                $catIds = array_map(static fn ($c) => (int) $c['id'], $cats);
+                $ph = implode(',', array_fill(0, count($catIds), '?'));
+                $stmtRel = $pdo->prepare("
+                    SELECT DISTINCT p2.name, p2.slug
+                    FROM products p2
+                    JOIN category_product cp2 ON cp2.product_id = p2.id
+                    WHERE cp2.category_id IN ({$ph}) AND p2.id != ? AND p2.is_active = 1 AND p2.deleted_at IS NULL
+                    ORDER BY p2.id ASC
+                    LIMIT 6
+                ");
+                $stmtRel->execute([...$catIds, (int) $p['id']]);
+                $related = $stmtRel->fetchAll();
+            }
+
             $p['categories'] = $cats;
             $p['available_stock'] = $stock;
+            $p['related_products'] = $related;
             return $p;
         } catch (Throwable) {
             return '__DB_UNAVAILABLE__';
@@ -554,26 +625,36 @@ elseif (preg_match('#^/produto/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
         $priceFmt = 'R$ ' . number_format($effectiveCents / 100, 2, ',', '.');
         $stockBadge = $inStock ? '<span style="color:#059669;font-weight:bold;">Em Estoque (Pronta Entrega)</span>' : '<span style="color:#dc2626;font-weight:bold;">Indisponível no momento</span>';
 
+        $relatedHtml = '';
+        if (!empty($prodData['related_products'])) {
+            $relLinks = [];
+            foreach ($prodData['related_products'] as $rel) {
+                $relLinks[] = '<li><a href="/produto/' . htmlspecialchars($rel['slug'], ENT_QUOTES, 'UTF-8') . '" style="color:#93509E;">' . htmlspecialchars(mf_clean_str($rel['name']), ENT_QUOTES, 'UTF-8') . '</a></li>';
+            }
+            $relatedHtml = '<section style="margin-top:20px;"><h2 style="font-size:18px;font-weight:bold;margin:0 0 8px 0;">Produtos relacionados</h2><ul>' . implode('', $relLinks) . '</ul></section>';
+        }
+
         $semanticBody = '
-        <article itemscope itemtype="https://schema.org/Product" style="max-width:860px;margin:30px auto;padding:24px;font-family:sans-serif;color:#18181b;line-height:1.6;">
+        <article style="max-width:860px;margin:30px auto;padding:24px;font-family:sans-serif;color:#18181b;line-height:1.6;">
             <nav aria-label="Navegação Estrutural" style="font-size:13px;color:#71717a;margin-bottom:16px;">
                 <a href="/" style="color:#93509E;text-decoration:none;">Início</a> &gt; ' .
                 (!empty($prodData['categories']) ? '<a href="/categoria/' . htmlspecialchars($prodData['categories'][0]['slug']) . '" style="color:#93509E;text-decoration:none;">' . htmlspecialchars($prodData['categories'][0]['name']) . '</a> &gt; ' : '') .
                 '<span>' . htmlspecialchars($prodName) . '</span>
             </nav>
-            <h1 itemprop="name" style="font-size:26px;font-weight:bold;margin:0 0 12px 0;color:#18181b;">' . htmlspecialchars($prodName) . '</h1>
-            <p style="font-size:13px;color:#71717a;margin:0 0 16px 0;">SKU: <span itemprop="sku">' . htmlspecialchars($prodData['sku'] ?? 'N/A') . '</span></p>
+            <h1 style="font-size:26px;font-weight:bold;margin:0 0 12px 0;color:#18181b;">' . htmlspecialchars($prodName) . '</h1>
+            <p style="font-size:13px;color:#71717a;margin:0 0 16px 0;">SKU: <span>' . htmlspecialchars($prodData['sku'] ?? 'N/A') . '</span></p>
             <div style="margin-bottom:20px;font-size:24px;font-weight:bold;color:#059669;">
                 ' . $priceFmt . '
                 <div style="font-size:14px;margin-top:4px;">' . $stockBadge . '</div>
             </div>
-            <div itemprop="description" style="font-size:15px;color:#3f3f46;margin-bottom:24px;">
-                <p><strong>' . htmlspecialchars($seoDescription) . '</strong></p>
-                ' . ($prodData['description'] ?? '') . '
+            <div style="font-size:15px;color:#3f3f46;margin-bottom:24px;">
+                <p><strong>' . htmlspecialchars($seoDescription, ENT_QUOTES, 'UTF-8') . '</strong></p>
+                ' . preg_replace('#</?noscript\b[^>]*>#i', '', (string) ($prodData['description'] ?? '')) . '
             </div>
             <div style="padding:16px;background:#faf5ff;border:1px solid #e9d5ff;border-radius:12px;font-size:14px;color:#581c87;">
                 <strong>Mistura Feminina Cosméticos:</strong> Atendimento especializado para manicures e nail designers. Compre online com segurança e envio para todo o Brasil.
             </div>
+            ' . $relatedHtml . '
         </article>';
     }
 }
@@ -585,7 +666,7 @@ elseif (preg_match('#^/categoria/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
         exit;
     }
 
-    $catData = mf_cache_get_or_set('cat_v2_' . $slug, function () use ($slug) {
+    $catData = mf_cache_get_or_set('cat_v3_' . $slug, function () use ($slug) {
         $pdo = mf_get_pdo();
         if (!$pdo) return '__DB_UNAVAILABLE__';
         try {
@@ -601,11 +682,15 @@ elseif (preg_match('#^/categoria/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
             }
 
             // Calcula produtos ativos na categoria e em toda a subárvore
-            $allCats = $pdo->query('SELECT id, parent_id FROM categories WHERE is_active = 1')->fetchAll();
+            $allCats = $pdo->query('SELECT id, parent_id, name, slug FROM categories WHERE is_active = 1')->fetchAll();
             $childrenByParent = [];
+            $directChildren = [];
             foreach ($allCats as $row) {
                 if ($row['parent_id'] !== null) {
                     $childrenByParent[(int) $row['parent_id']][] = (int) $row['id'];
+                    if ((int) $row['parent_id'] === (int) $cat['id']) {
+                        $directChildren[] = ['name' => $row['name'], 'slug' => $row['slug']];
+                    }
                 }
             }
             $subtreeIds = [];
@@ -629,6 +714,18 @@ elseif (preg_match('#^/categoria/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
             ");
             $stmtCnt->execute($subtreeIds);
             $cat['subtree_products_count'] = (int) $stmtCnt->fetchColumn();
+
+            $stmtProds = $pdo->prepare("
+                SELECT DISTINCT p.id, p.name, p.slug, p.price_cents, p.promo_price_cents
+                FROM products p
+                JOIN category_product cp ON cp.product_id = p.id
+                WHERE cp.category_id IN ({$placeholders}) AND p.is_active = 1 AND p.deleted_at IS NULL
+                ORDER BY p.is_featured DESC, p.sales_count DESC, p.id ASC
+                LIMIT 24
+            ");
+            $stmtProds->execute($subtreeIds);
+            $cat['products'] = $stmtProds->fetchAll();
+            $cat['subcategories'] = $directChildren;
             return $cat;
         } catch (Throwable) {
             return '__DB_UNAVAILABLE__';
@@ -666,12 +763,31 @@ elseif (preg_match('#^/categoria/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
             'description' => $seoDescription,
             'url' => $canonicalUrl,
         ];
+
+        $prodLinksHtml = '';
+        if (!empty($catData['products'])) {
+            $lis = [];
+            foreach ($catData['products'] as $cp) {
+                $eff = (!empty($cp['promo_price_cents']) && (int) $cp['promo_price_cents'] < (int) $cp['price_cents'])
+                    ? (int) $cp['promo_price_cents']
+                    : (int) $cp['price_cents'];
+                $pStr = $eff > 0 ? ' — R$ ' . number_format($eff / 100, 2, ',', '.') : '';
+                $lis[] = '<li><a href="/produto/' . htmlspecialchars($cp['slug'], ENT_QUOTES, 'UTF-8') . '" style="color:#93509E;">' . htmlspecialchars(mf_clean_str($cp['name']), ENT_QUOTES, 'UTF-8') . '</a>' . $pStr . '</li>';
+            }
+            $prodLinksHtml = '<ul>' . implode('', $lis) . '</ul>';
+        }
+        $semanticBody = '<article style="max-width:860px;margin:30px auto;padding:24px;font-family:sans-serif;color:#18181b;line-height:1.6;">'
+            . '<nav aria-label="Navegação Estrutural"><a href="/">Início</a> &gt; <a href="/categorias">Categorias</a> &gt; <span>' . htmlspecialchars($cName, ENT_QUOTES, 'UTF-8') . '</span></nav>'
+            . '<h1>' . htmlspecialchars($cName, ENT_QUOTES, 'UTF-8') . '</h1>'
+            . '<p>' . htmlspecialchars($seoDescription, ENT_QUOTES, 'UTF-8') . '</p>'
+            . $prodLinksHtml
+            . '</article>';
     }
 }
 // Rota: /marca/{slug}
 elseif (preg_match('#^/marca/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
     $slug = strtolower($matches[1]);
-    $brandData = mf_cache_get_or_set('brand_v2_' . $slug, function () use ($slug) {
+    $brandData = mf_cache_get_or_set('brand_v3_' . $slug, function () use ($slug) {
         $pdo = mf_get_pdo();
         if (!$pdo) return '__DB_UNAVAILABLE__';
         try {
@@ -688,6 +804,9 @@ elseif (preg_match('#^/marca/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
             $stmtCnt = $pdo->prepare('SELECT COUNT(*) FROM products WHERE brand_id = ? AND is_active = 1 AND deleted_at IS NULL');
             $stmtCnt->execute([$brand['id']]);
             $brand['products_count'] = (int) $stmtCnt->fetchColumn();
+            $stmtProds = $pdo->prepare('SELECT name, slug FROM products WHERE brand_id = ? AND is_active = 1 AND deleted_at IS NULL ORDER BY id ASC LIMIT 24');
+            $stmtProds->execute([$brand['id']]);
+            $brand['products'] = $stmtProds->fetchAll();
             return $brand;
         } catch (Throwable) {
             return '__DB_UNAVAILABLE__';
@@ -724,6 +843,21 @@ elseif (preg_match('#^/marca/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
             'description' => $seoDescription,
             'url' => $canonicalUrl,
         ];
+
+        $bLinks = '';
+        if (!empty($brandData['products'])) {
+            $lis = [];
+            foreach ($brandData['products'] as $bp) {
+                $lis[] = '<li><a href="/produto/' . htmlspecialchars($bp['slug'], ENT_QUOTES, 'UTF-8') . '">' . htmlspecialchars(mf_clean_str($bp['name']), ENT_QUOTES, 'UTF-8') . '</a></li>';
+            }
+            $bLinks = '<ul>' . implode('', $lis) . '</ul>';
+        }
+        $semanticBody = '<article style="max-width:860px;margin:30px auto;padding:24px;font-family:sans-serif;color:#18181b;line-height:1.6;">'
+            . '<nav aria-label="Navegação Estrutural"><a href="/">Início</a> &gt; <a href="/marcas">Marcas</a> &gt; <span>' . htmlspecialchars($bName, ENT_QUOTES, 'UTF-8') . '</span></nav>'
+            . '<h1>' . htmlspecialchars($bName, ENT_QUOTES, 'UTF-8') . '</h1>'
+            . '<p>' . htmlspecialchars($seoDescription, ENT_QUOTES, 'UTF-8') . '</p>'
+            . $bLinks
+            . '</article>';
     }
 }
 // Rota: /guia/{slug}
@@ -746,6 +880,11 @@ elseif (preg_match('#^/guia/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
                 'name' => $brandName,
             ],
         ];
+        $semanticBody = '<article style="max-width:860px;margin:30px auto;padding:24px;font-family:sans-serif;color:#18181b;line-height:1.6;">'
+            . '<nav aria-label="Navegação Estrutural"><a href="/">Início</a> &gt; <a href="/guia">Guia da Manicure</a></nav>'
+            . '<h1>' . htmlspecialchars($g['title'], ENT_QUOTES, 'UTF-8') . '</h1>'
+            . '<p>' . htmlspecialchars($g['desc'], ENT_QUOTES, 'UTF-8') . '</p>'
+            . '</article>';
     } else {
         $httpStatus = 404;
         $robotsDirective = 'noindex, nofollow';
@@ -760,15 +899,82 @@ elseif (isset($staticMeta[$path])) {
     if ($hasFilterParams) {
         $robotsDirective = 'noindex, follow';
     }
+    if ($path !== '/') {
+        $extraLinks = '';
+        if ($path === '/guia') {
+            $lis = [];
+            foreach ($nailGuides as $gSlug => $gInfo) {
+                $lis[] = '<li><a href="/guia/' . htmlspecialchars($gSlug, ENT_QUOTES, 'UTF-8') . '">' . htmlspecialchars($gInfo['title'], ENT_QUOTES, 'UTF-8') . '</a></li>';
+            }
+            $extraLinks = '<ul>' . implode('', $lis) . '</ul>';
+        } elseif ($path === '/categorias') {
+            $activeCats = mf_cache_get_or_set('dir_cats_v1', function () {
+                $pdo = mf_get_pdo();
+                if (!$pdo) return '__DB_UNAVAILABLE__';
+                try {
+                    $stmt = $pdo->query('
+                        SELECT DISTINCT c.name, c.slug
+                        FROM categories c
+                        JOIN category_product cp ON cp.category_id = c.id
+                        JOIN products p ON p.id = cp.product_id
+                        WHERE c.is_active = 1 AND p.is_active = 1 AND p.deleted_at IS NULL
+                        ORDER BY c.name ASC
+                        LIMIT 60
+                    ');
+                    return $stmt ? $stmt->fetchAll() : [];
+                } catch (Throwable) {
+                    return '__DB_UNAVAILABLE__';
+                }
+            });
+            if (is_array($activeCats) && !empty($activeCats)) {
+                $lis = [];
+                foreach ($activeCats as $ac) {
+                    $lis[] = '<li><a href="/categoria/' . htmlspecialchars($ac['slug'], ENT_QUOTES, 'UTF-8') . '">' . htmlspecialchars(mf_clean_str($ac['name']), ENT_QUOTES, 'UTF-8') . '</a></li>';
+                }
+                $extraLinks = '<ul>' . implode('', $lis) . '</ul>';
+            }
+        } elseif ($path === '/marcas') {
+            $activeBrands = mf_cache_get_or_set('dir_brands_v1', function () {
+                $pdo = mf_get_pdo();
+                if (!$pdo) return '__DB_UNAVAILABLE__';
+                try {
+                    $stmt = $pdo->query('
+                        SELECT DISTINCT b.name, b.slug
+                        FROM brands b
+                        JOIN products p ON p.brand_id = b.id
+                        WHERE b.is_active = 1 AND p.is_active = 1 AND p.deleted_at IS NULL
+                        ORDER BY b.name ASC
+                        LIMIT 40
+                    ');
+                    return $stmt ? $stmt->fetchAll() : [];
+                } catch (Throwable) {
+                    return '__DB_UNAVAILABLE__';
+                }
+            });
+            if (is_array($activeBrands) && !empty($activeBrands)) {
+                $lis = [];
+                foreach ($activeBrands as $ab) {
+                    $lis[] = '<li><a href="/marca/' . htmlspecialchars($ab['slug'], ENT_QUOTES, 'UTF-8') . '">' . htmlspecialchars(mf_clean_str($ab['name']), ENT_QUOTES, 'UTF-8') . '</a></li>';
+                }
+                $extraLinks = '<ul>' . implode('', $lis) . '</ul>';
+            }
+        }
+        $semanticBody = '<article style="max-width:860px;margin:30px auto;padding:24px;font-family:sans-serif;color:#18181b;line-height:1.6;">'
+            . '<nav aria-label="Navegação Estrutural"><a href="/">Início</a> &gt; <span>' . htmlspecialchars($seoTitle, ENT_QUOTES, 'UTF-8') . '</span></nav>'
+            . '<h1>' . htmlspecialchars(explode('|', $seoTitle)[0], ENT_QUOTES, 'UTF-8') . '</h1>'
+            . '<p>' . htmlspecialchars($seoDescription, ENT_QUOTES, 'UTF-8') . '</p>'
+            . $extraLinks
+            . '</article>';
+    }
 }
 // Páginas institucionais CMS dinâmicas: /{slug}
 elseif (preg_match('#^/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
     $pageSlug = strtolower($matches[1]);
-    $pageData = mf_cache_get_or_set('cms_v2_' . $pageSlug, function () use ($pageSlug) {
+    $pageData = mf_cache_get_or_set('cms_v3_' . $pageSlug, function () use ($pageSlug) {
         $pdo = mf_get_pdo();
         if (!$pdo) return '__DB_UNAVAILABLE__';
         try {
-            $stmt = $pdo->prepare('SELECT slug, title, seo_title, seo_description FROM content_pages WHERE slug = ? AND is_published = 1 LIMIT 1');
+            $stmt = $pdo->prepare('SELECT slug, title, content_html, seo_title, seo_description FROM content_pages WHERE slug = ? AND is_published = 1 LIMIT 1');
             $stmt->execute([$pageSlug]);
             return $stmt->fetch() ?: null;
         } catch (Throwable) {
@@ -789,6 +995,12 @@ elseif (preg_match('#^/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
         $seoDescription = !empty($pageData['seo_description'])
             ? mf_clean_str($pageData['seo_description'])
             : "Informações sobre {$pTitle} na Mistura Feminina Cosméticos.";
+        $semanticBody = '<article style="max-width:860px;margin:30px auto;padding:24px;font-family:sans-serif;color:#18181b;line-height:1.6;">'
+            . '<nav aria-label="Navegação Estrutural"><a href="/">Início</a> &gt; <span>' . htmlspecialchars($pTitle, ENT_QUOTES, 'UTF-8') . '</span></nav>'
+            . '<h1>' . htmlspecialchars($pTitle, ENT_QUOTES, 'UTF-8') . '</h1>'
+            . '<p>' . htmlspecialchars($seoDescription, ENT_QUOTES, 'UTF-8') . '</p>'
+            . preg_replace('#</?noscript\b[^>]*>#i', '', (string) ($pageData['content_html'] ?? ''))
+            . '</article>';
     }
 }
 // Qualquer outra rota não reconhecida: HTTP 404 real + noindex
@@ -802,17 +1014,19 @@ else {
 // 5. Injeção de Tags no HTML (marcadas com data-ssr-seo="true" para deduplicação limpa na hidratação SPA)
 $output = $rawHtml;
 
-// 1. Substitui <title>
-$output = preg_replace(
+// 1. Substitui <title> (preg_replace_callback evita interpretacao de $ em precos como backreference)
+$titleTag = '<title data-ssr-seo="true">' . htmlspecialchars($seoTitle, ENT_QUOTES, 'UTF-8') . '</title>';
+$output = preg_replace_callback(
     '/<title\b[^>]*>.*?<\/title>/is',
-    '<title data-ssr-seo="true">' . htmlspecialchars($seoTitle, ENT_QUOTES, 'UTF-8') . '</title>',
-    $output
-);
+    static fn (): string => $titleTag,
+    $output,
+    1
+) ?? $output;
 
 // 2. Substitui meta description
 $metaDescTag = '<meta data-ssr-seo="true" name="description" content="' . htmlspecialchars($seoDescription, ENT_QUOTES, 'UTF-8') . '" />';
 if (preg_match('/<meta\b[^>]*name=["\']description["\'][^>]*>/i', $output)) {
-    $output = preg_replace('/<meta\b[^>]*name=["\']description["\'][^>]*>/i', $metaDescTag, $output);
+    $output = preg_replace_callback('/<meta\b[^>]*name=["\']description["\'][^>]*>/i', static fn (): string => $metaDescTag, $output, 1) ?? $output;
 } else {
     $output = str_replace('</head>', "  {$metaDescTag}\n</head>", $output);
 }
@@ -820,18 +1034,18 @@ if (preg_match('/<meta\b[^>]*name=["\']description["\'][^>]*>/i', $output)) {
 // 3. Substitui ou injeta meta robots alinhada ao X-Robots-Tag
 $metaRobotsTag = '<meta data-ssr-seo="true" name="robots" content="' . htmlspecialchars($robotsDirective, ENT_QUOTES, 'UTF-8') . '" />';
 if (preg_match('/<meta\b[^>]*name=["\']robots["\'][^>]*>/i', $output)) {
-    $output = preg_replace('/<meta\b[^>]*name=["\']robots["\'][^>]*>/i', $metaRobotsTag, $output);
+    $output = preg_replace_callback('/<meta\b[^>]*name=["\']robots["\'][^>]*>/i', static fn (): string => $metaRobotsTag, $output, 1) ?? $output;
 } else {
     $output = str_replace('</head>', "  {$metaRobotsTag}\n</head>", $output);
 }
 
 // 4. Substitui link canonical (omitido em 404; estrito nas demais rotas)
 if ($httpStatus === 404) {
-    $output = preg_replace('/<link\b[^>]*rel=["\']canonical["\'][^>]*>\s*/i', '', $output);
+    $output = preg_replace('/<link\b[^>]*rel=["\']canonical["\'][^>]*>\s*/i', '', $output) ?? $output;
 } else {
     $canonicalTag = '<link data-ssr-seo="true" rel="canonical" href="' . htmlspecialchars($canonicalUrl, ENT_QUOTES, 'UTF-8') . '" />';
     if (preg_match('/<link\b[^>]*rel=["\']canonical["\'][^>]*>/i', $output)) {
-        $output = preg_replace('/<link\b[^>]*rel=["\']canonical["\'][^>]*>/i', $canonicalTag, $output);
+        $output = preg_replace_callback('/<link\b[^>]*rel=["\']canonical["\'][^>]*>/i', static fn (): string => $canonicalTag, $output, 1) ?? $output;
     } else {
         $output = str_replace('</head>', "  {$canonicalTag}\n</head>", $output);
     }
@@ -856,10 +1070,10 @@ if ($isProduct && $productPrice !== null) {
 foreach ($ogTags as $prop => $val) {
     $isOg = str_starts_with($prop, 'og:') || str_starts_with($prop, 'product:');
     $attr = $isOg ? 'property' : 'name';
-    $newTag = '<meta data-ssr-seo="true" ' . $attr . '="' . htmlspecialchars($prop) . '" content="' . htmlspecialchars($val, ENT_QUOTES, 'UTF-8') . '" />';
+    $newTag = '<meta data-ssr-seo="true" ' . $attr . '="' . htmlspecialchars($prop, ENT_QUOTES, 'UTF-8') . '" content="' . htmlspecialchars($val, ENT_QUOTES, 'UTF-8') . '" />';
     $pattern = '/<meta\b[^>]*' . $attr . '=["\']' . preg_quote($prop, '/') . '["\'][^>]*>/i';
     if (preg_match($pattern, $output)) {
-        $output = preg_replace($pattern, $newTag, $output);
+        $output = preg_replace_callback($pattern, static fn (): string => $newTag, $output, 1) ?? $output;
     } else {
         $output = str_replace('</head>', "  {$newTag}\n</head>", $output);
     }
@@ -874,10 +1088,10 @@ if (!empty($schemas)) {
     $output = str_replace('</head>', "{$jsonLdBlock}\n</head>", $output);
 }
 
-// 7. Injeta conteúdo semântico no <noscript> para renderizadores estáticos
+// 7. Injeta conteúdo semântico no <noscript> para renderizadores estáticos (callback evita backreference com $ em preços)
 if (!empty($semanticBody)) {
     if (str_contains($output, '<noscript>')) {
-        $output = preg_replace('/<noscript>.*?<\/noscript>/is', "<noscript>{$semanticBody}</noscript>", $output);
+        $output = preg_replace_callback('/<noscript>.*?<\/noscript>/is', static fn (): string => "<noscript>{$semanticBody}</noscript>", $output, 1) ?? $output;
     } else {
         $output = str_replace('</body>', "<noscript>{$semanticBody}</noscript>\n</body>", $output);
     }

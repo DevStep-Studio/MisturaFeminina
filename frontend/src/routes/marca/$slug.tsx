@@ -2,16 +2,31 @@ import { createFileRoute, redirect } from "@tanstack/solid-router";
 import { CatalogListingView } from "../../features/storefront/components/CatalogListingView";
 import type { BrandItem } from "../../features/storefront/types";
 import { ApiError, api } from "../../lib/api";
-import { buildBreadcrumbSchema, seoHead } from "../../lib/seo";
+import {
+  buildBreadcrumbSchema,
+  hasCatalogFilterParams,
+  seoHead,
+} from "../../lib/seo";
+
+interface BrandLoaderResult {
+  brand: BrandItem;
+  total: number | null;
+}
 
 export const Route = createFileRoute("/marca/$slug")({
-  loader: async ({ params }) => {
+  loader: async ({ params }): Promise<BrandLoaderResult | null | undefined> => {
     try {
-      const res = await api<{ data: { brand?: BrandItem } }>(
+      const res = await api<{
+        data: { brand?: BrandItem; meta?: { total?: number } };
+      }>(
         `/catalog/brands/${params.slug}?per_page=1`,
         { authenticated: false },
       );
-      return res.data?.brand ?? null;
+      if (!res.data?.brand) return null;
+      return {
+        brand: res.data.brand,
+        total: typeof res.data.meta?.total === "number" ? res.data.meta.total : null,
+      };
     } catch (err) {
       if (err instanceof ApiError && err.status === 301 && err.redirectTo) {
         throw redirect({ to: err.redirectTo, replace: true });
@@ -23,7 +38,9 @@ export const Route = createFileRoute("/marca/$slug")({
     }
   },
   head: ({ loaderData, params }) => {
-    const brand = loaderData;
+    const brand = loaderData?.brand;
+    const isEmptyBrand = loaderData !== null && loaderData !== undefined && loaderData.total === 0;
+    const isFiltered = hasCatalogFilterParams();
     const name = brand?.name || params.slug;
     return seoHead({
       title: brand?.seo_title || `${name} | Mistura Feminina`,
@@ -33,6 +50,12 @@ export const Route = createFileRoute("/marca/$slug")({
         `Confira a linha completa de produtos ${name} na Mistura Feminina. Conheça as opções e compre com envio para todo o Brasil.`,
       path: `/marca/${params.slug}`,
       noindex: loaderData === null,
+      robots:
+        loaderData === null
+          ? "noindex, nofollow"
+          : isEmptyBrand || isFiltered
+            ? "noindex, follow"
+            : undefined,
       jsonLd: buildBreadcrumbSchema([
         { name: "Início", path: "/" },
         { name: "Marcas", path: "/marcas" },
@@ -45,7 +68,8 @@ export const Route = createFileRoute("/marca/$slug")({
 
 function BrandPage() {
   const params = Route.useParams();
-  const brandMeta = Route.useLoaderData();
+  const loaderData = Route.useLoaderData();
+  const brandMeta = () => loaderData()?.brand ?? null;
 
   return (
     <CatalogListingView

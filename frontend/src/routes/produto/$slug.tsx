@@ -441,7 +441,7 @@ function ProductDetailPage() {
 
   const [openAccordion, setOpenAccordion] = createSignal<
     "descricao" | "pagamento" | "avaliacoes" | null
-  >(null);
+  >("descricao");
   const [viewedProducts, setViewedProducts] = createSignal<
     ViewedProductSummary[]
   >([]);
@@ -472,7 +472,7 @@ function ProductDetailPage() {
     );
     setQty(1);
     setFeedback(null);
-    setOpenAccordion(null);
+    setOpenAccordion("descricao");
     setViewedProducts(
       recordViewedProduct({
         slug: p.slug,

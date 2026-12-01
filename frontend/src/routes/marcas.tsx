@@ -27,7 +27,10 @@ function BrandsDirectoryPage() {
     const res = await api<{ data: BrandItem[] }>("/catalog/brands", {
       authenticated: false,
     });
-    return res.data ?? [];
+    const list = res.data ?? [];
+    return list.filter(
+      (b) => b.products_count === undefined || b.products_count > 0,
+    );
   });
 
   return (

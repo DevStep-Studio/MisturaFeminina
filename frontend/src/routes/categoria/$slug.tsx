@@ -15,13 +15,19 @@ import {
   buildBreadcrumbSchema,
   buildCollectionPageSchema,
   buildFaqSchema,
+  hasCatalogFilterParams,
   seoHead,
 } from "../../lib/seo";
 
 export { LEGACY_CATEGORY_REDIRECTS };
 
+interface CategoryLoaderResult {
+  category: CategoryNode;
+  total: number | null;
+}
+
 export const Route = createFileRoute("/categoria/$slug")({
-  loader: async ({ params }) => {
+  loader: async ({ params }): Promise<CategoryLoaderResult | null | undefined> => {
     const slug = (params.slug || "").toLowerCase().trim();
     const clientRedirect = getLegacyCategoryRedirect(slug);
     if (clientRedirect) {
@@ -29,11 +35,17 @@ export const Route = createFileRoute("/categoria/$slug")({
     }
 
     try {
-      const res = await api<{ data: { category?: CategoryNode } }>(
+      const res = await api<{
+        data: { category?: CategoryNode; meta?: { total?: number } };
+      }>(
         `/catalog/categories/${params.slug}?per_page=1`,
         { authenticated: false },
       );
-      return res.data?.category ?? null;
+      if (!res.data?.category) return null;
+      return {
+        category: res.data.category,
+        total: typeof res.data.meta?.total === "number" ? res.data.meta.total : null,
+      };
     } catch (err) {
       if (err instanceof ApiError && err.status === 301 && err.redirectTo) {
         throw redirect({ to: err.redirectTo, replace: true });
@@ -45,7 +57,9 @@ export const Route = createFileRoute("/categoria/$slug")({
     }
   },
   head: ({ loaderData, params }) => {
-    const cat = loaderData;
+    const cat = loaderData?.category;
+    const isEmptyCategory = loaderData !== null && loaderData !== undefined && loaderData.total === 0;
+    const isFiltered = hasCatalogFilterParams();
     const name = cat?.name || params.slug;
     const ancestors = cat?.ancestors ?? [];
     const seoData = getCategorySeoContent(params.slug);
@@ -85,6 +99,12 @@ export const Route = createFileRoute("/categoria/$slug")({
       description,
       path: `/categoria/${params.slug}`,
       noindex: loaderData === null,
+      robots:
+        loaderData === null
+          ? "noindex, nofollow"
+          : isEmptyCategory || isFiltered
+            ? "noindex, follow"
+            : undefined,
       jsonLd: schemas,
     });
   },
@@ -93,7 +113,8 @@ export const Route = createFileRoute("/categoria/$slug")({
 
 function CategoryPage() {
   const params = Route.useParams();
-  const catMeta = Route.useLoaderData();
+  const loaderData = Route.useLoaderData();
+  const catMeta = () => loaderData()?.category ?? null;
 
   if (!catMeta()) {
     return (
