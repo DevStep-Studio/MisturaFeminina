@@ -9,6 +9,7 @@ use App\Domain\Shared\Enums\OrderStatus;
 use App\Models\Order;
 use App\Models\Refund;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 
 class MarketingIntelligenceService
 {
@@ -191,7 +192,7 @@ class MarketingIntelligenceService
     }
 
     /**
-     * @param  \Illuminate\Support\Collection<int, Order>  $orders
+     * @param  Collection<int, Order>  $orders
      * @return list<array<string, mixed>>
      */
     private function buildRealDailyChart(Carbon $start, Carbon $end, $orders): array

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Http\Controllers\SeoController;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 
@@ -13,11 +14,11 @@ class ContentPage extends Model
     protected static function booted(): void
     {
         static::saved(function (): void {
-            \App\Http\Controllers\SeoController::clearCaches();
+            SeoController::clearCaches();
         });
 
         static::deleted(function (): void {
-            \App\Http\Controllers\SeoController::clearCaches();
+            SeoController::clearCaches();
         });
     }
 

@@ -2,6 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Domain\Catalog\Services\CategoryHierarchyService;
+use App\Domain\Marketing\Services\GoogleMerchantFeedService;
+use App\Domain\Shared\Enums\ProductType;
+use App\Models\Brand;
+use App\Models\Category;
+use App\Models\Product;
+use App\Models\SlugRedirect;
 use Database\Seeders\DemoStoreSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -34,7 +41,7 @@ test('robots.txt returns valid directives and points to sitemap', function (): v
 });
 
 test('sitemap.xml generates valid xml with only non-empty categories, non-empty brands, and active products', function (): void {
-    $emptyCategory = \App\Models\Category::create([
+    $emptyCategory = Category::create([
         'name' => 'Categoria Vazia Teste SEO',
         'slug' => 'categoria-vazia-teste-seo',
         'is_active' => true,
@@ -42,13 +49,13 @@ test('sitemap.xml generates valid xml with only non-empty categories, non-empty 
         'sort_order' => 999,
     ]);
 
-    $emptyBrand = \App\Models\Brand::create([
+    $emptyBrand = Brand::create([
         'name' => 'Marca Vazia Teste SEO',
         'slug' => 'marca-vazia-teste-seo',
         'is_active' => true,
     ]);
 
-    app(\App\Domain\Catalog\Services\CategoryHierarchyService::class)->clearCaches();
+    app(CategoryHierarchyService::class)->clearCaches();
 
     $response = $this->get('/sitemap.xml');
 
@@ -92,18 +99,18 @@ test('merchant-feed.xml returns valid Google Merchant Center RSS feed with real 
 });
 
 test('merchant feed handles multi-variant products with item_group_id and excludes inactive or zero-priced items', function (): void {
-    $brand = \App\Models\Brand::first();
-    $category = \App\Models\Category::first();
+    $brand = Brand::first();
+    $category = Category::first();
 
     // 1. Produto variável ativo com 2 variações de volume
-    $variableProduct = \App\Models\Product::create([
+    $variableProduct = Product::create([
         'name' => 'Removedor de Teste Stork',
         'slug' => 'removedor-teste-stork',
         'sku' => 'TEST-REM-001',
         'price_cents' => 500,
         'cost_cents' => 200,
         'weight_grams' => 200,
-        'product_type' => \App\Domain\Shared\Enums\ProductType::Variable,
+        'product_type' => ProductType::Variable,
         'has_variants' => true,
         'is_active' => true,
         'brand_id' => $brand?->id,
@@ -134,33 +141,33 @@ test('merchant feed handles multi-variant products with item_group_id and exclud
     ]);
 
     // 2. Produto inativo (como os antigos cadastros separados ou rascunhos)
-    $inactiveProduct = \App\Models\Product::create([
+    $inactiveProduct = Product::create([
         'name' => 'Removedor de Teste Stork 500 ml Consolidado',
         'slug' => 'removedor-teste-stork-500-ml-consolidado',
         'sku' => 'TEST-REM-INACTIVE',
         'price_cents' => 1500,
         'cost_cents' => 500,
         'weight_grams' => 500,
-        'product_type' => \App\Domain\Shared\Enums\ProductType::Simple,
+        'product_type' => ProductType::Simple,
         'has_variants' => false,
         'is_active' => false,
     ]);
 
     // 3. Produto ativo mas com preço zerado (como IDs 215 a 218)
-    $zeroPriceProduct = \App\Models\Product::create([
+    $zeroPriceProduct = Product::create([
         'name' => 'Produto Teste Sem Preco',
         'slug' => 'produto-teste-sem-preco',
         'sku' => 'TEST-ZERO-PRICE',
         'price_cents' => 0,
         'cost_cents' => 0,
         'weight_grams' => 100,
-        'product_type' => \App\Domain\Shared\Enums\ProductType::Simple,
+        'product_type' => ProductType::Simple,
         'has_variants' => false,
         'is_active' => true,
     ]);
 
     // Limpa cache para forçar geração
-    app(\App\Domain\Marketing\Services\GoogleMerchantFeedService::class)->clearCache();
+    app(GoogleMerchantFeedService::class)->clearCache();
 
     $response = $this->get('/merchant-feed.xml');
     $response->assertOk();
@@ -184,14 +191,14 @@ test('merchant feed handles multi-variant products with item_group_id and exclud
 });
 
 test('unified legacy product slugs return 301 redirect to canonical parent product', function (): void {
-    $parent = \App\Models\Product::create([
+    $parent = Product::create([
         'name' => 'Gel Any Lovy',
         'slug' => 'gel-any-lovy',
         'sku' => 'TEST-GEL-ANY-LOVY',
         'price_cents' => 3990,
         'cost_cents' => 1500,
         'weight_grams' => 150,
-        'product_type' => \App\Domain\Shared\Enums\ProductType::Variable,
+        'product_type' => ProductType::Variable,
         'has_variants' => true,
         'is_active' => true,
     ]);
@@ -200,7 +207,7 @@ test('unified legacy product slugs return 301 redirect to canonical parent produ
 
     $response->assertStatus(301);
     $response->assertJson(['redirect_to' => '/produto/'.$parent->slug]);
-    expect(\App\Models\SlugRedirect::query()
+    expect(SlugRedirect::query()
         ->where('entity_type', 'product')
         ->where('old_slug', 'gel-any-lovy-cover-nude')
         ->where('new_slug', 'gel-any-lovy')
@@ -208,7 +215,7 @@ test('unified legacy product slugs return 301 redirect to canonical parent produ
 });
 
 test('storefront bootstrap excludes brands with zero active products', function (): void {
-    \App\Models\Brand::create([
+    Brand::create([
         'name' => 'Marca Sem Produtos Teste',
         'slug' => 'marca-sem-produtos-teste',
         'is_active' => true,

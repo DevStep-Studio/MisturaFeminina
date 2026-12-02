@@ -7,7 +7,6 @@ use App\Domain\Shared\Enums\RoleSlug;
 use App\Models\AuditLog;
 use App\Models\Brand;
 use App\Models\BulkEditBatch;
-use App\Models\InventoryMovement;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;

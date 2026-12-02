@@ -31,9 +31,11 @@ use App\Models\RestockRequest;
 use App\Models\Review;
 use App\Models\SlugRedirect;
 use App\Models\User;
+use Database\Seeders\OfficialCategoriesSeeder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -840,8 +842,8 @@ class AdminCatalogController extends Controller
 
     public function seedOfficialCategories(Request $request): JsonResponse
     {
-        $backupCode = \Illuminate\Support\Facades\Artisan::call('mistura:backup');
-        $backupOutput = trim(\Illuminate\Support\Facades\Artisan::output());
+        $backupCode = Artisan::call('mistura:backup');
+        $backupOutput = trim(Artisan::output());
         if ($backupCode !== 0) {
             return response()->json([
                 'message' => 'Backup prévio do banco falhou; sincronização cancelada para preservar dados.',
@@ -851,18 +853,18 @@ class AdminCatalogController extends Controller
 
         $migrated = false;
         if (! CategoryHierarchyService::hasPrimaryPivotColumn()) {
-            $migCode = \Illuminate\Support\Facades\Artisan::call('migrate', ['--force' => true]);
+            $migCode = Artisan::call('migrate', ['--force' => true]);
             if ($migCode !== 0) {
                 return response()->json([
                     'message' => 'Falha ao aplicar migration incremental de categorias.',
-                    'migrate_output' => trim(\Illuminate\Support\Facades\Artisan::output()),
+                    'migrate_output' => trim(Artisan::output()),
                 ], 500);
             }
             CategoryHierarchyService::resetSchemaCache();
             $migrated = true;
         }
 
-        $seeder = new \Database\Seeders\OfficialCategoriesSeeder;
+        $seeder = new OfficialCategoriesSeeder;
         $stats = $seeder->seedOfficialCategories();
         $this->categoryHierarchy->clearCaches();
 
@@ -1475,9 +1477,9 @@ class AdminCatalogController extends Controller
             $term = '%'.trim((string) $request->query('search')).'%';
             $query->where(function ($q) use ($term) {
                 $q->where('author_name', 'like', $term)
-                  ->orWhere('title', 'like', $term)
-                  ->orWhere('body', 'like', $term)
-                  ->orWhere('source_name', 'like', $term);
+                    ->orWhere('title', 'like', $term)
+                    ->orWhere('body', 'like', $term)
+                    ->orWhere('source_name', 'like', $term);
             });
         }
 
@@ -1519,7 +1521,7 @@ class AdminCatalogController extends Controller
 
         $nameParts = preg_split('/\s+/', trim((string) $validated['author_name'])) ?: ['Cliente'];
         $cleanAuthorName = count($nameParts) > 1
-            ? $nameParts[0] . ' ' . mb_substr($nameParts[count($nameParts) - 1], 0, 1) . '.'
+            ? $nameParts[0].' '.mb_substr($nameParts[count($nameParts) - 1], 0, 1).'.'
             : ($nameParts[0] ?: 'Cliente');
 
         $review = Review::query()->create([

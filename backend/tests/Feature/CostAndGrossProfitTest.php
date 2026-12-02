@@ -2,12 +2,10 @@
 
 declare(strict_types=1);
 
-use App\Domain\Payments\Services\PaymentService;
 use App\Domain\Payments\Services\WebhookProcessorService;
 use App\Domain\Shared\Enums\PaymentStatus;
 use App\Domain\Shared\Enums\RoleSlug;
 use App\Models\AuditLog;
-use App\Models\Category;
 use App\Models\Coupon;
 use App\Models\Order;
 use App\Models\OrderItem;

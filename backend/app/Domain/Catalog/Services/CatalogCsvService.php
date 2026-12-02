@@ -11,6 +11,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\User;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -641,8 +642,8 @@ class CatalogCsvService
     }
 
     /**
-     * @param  \Illuminate\Support\Collection<int, Category>  $allCategories
-     * @param  \Illuminate\Support\Collection<int, Category>  $categoriesById
+     * @param  Collection<int, Category>  $allCategories
+     * @param  Collection<int, Category>  $categoriesById
      * @param  array<int|string, int|string>  $overrides
      * @return array{status: string, has_unresolved: bool, error_message: string, category_ids: list<int>, primary_category_id: int|null, matched_labels: list<string>, suggestions: list<array<string, mixed>>}
      */

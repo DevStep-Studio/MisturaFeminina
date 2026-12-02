@@ -2,16 +2,10 @@
 
 declare(strict_types=1);
 
-use App\Domain\Payments\Services\PaymentGateway;
-use App\Domain\Payments\Services\PaymentService;
-use App\Domain\Payments\Services\PaymentSettings;
 use App\Domain\Shared\Enums\OrderStatus;
-use App\Domain\Shared\Enums\PaymentMethod;
 use App\Domain\Shared\Enums\PaymentStatus;
-use App\Jobs\ProcessPaymentEvent;
 use App\Models\IntegrationSetting;
 use App\Models\Order;
-use App\Models\Payment;
 use App\Models\PaymentEvent;
 use App\Models\ProductVariant;
 use Database\Seeders\DemoStoreSeeder;
@@ -151,6 +145,7 @@ test('plupag webhook transitions payment and order to approved/paid idempotently
         'api.plupag.com.br/v1/invoices/recipient' => function (Request $r) use (&$storedAmount, &$storedExternalId) {
             $storedAmount = (float) $r['amount'];
             $storedExternalId = (string) $r['externalId'];
+
             return Http::response([
                 'id' => 98766,
                 'identifier' => 'inv-plupag-98766',

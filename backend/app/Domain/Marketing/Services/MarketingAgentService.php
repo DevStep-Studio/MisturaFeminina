@@ -162,7 +162,7 @@ class MarketingAgentService
                 ."   ### Sugestões do Agente\n"
                 ."2. Use EXCLUSIVAMENTE os fatos reais fornecidos no JSON abaixo. NUNCA invente visitas, cliques, campanhas, ROAS, GTINs ou produtos.\n"
                 ."3. Quando uma integração (GA4 Data API, Google Ads ou Merchant Center API) estiver 'not_configured' ou sem dados, declare isso claramente sem estimar números.\n"
-                ."4. Nunca sugira alterações automáticas de orçamento; toda ação paga exige revisão humana.";
+                .'4. Nunca sugira alterações automáticas de orçamento; toda ação paga exige revisão humana.';
 
             $contextJson = (string) json_encode([
                 'period' => $overview['period'],

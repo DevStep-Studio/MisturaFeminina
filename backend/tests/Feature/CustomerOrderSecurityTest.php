@@ -31,7 +31,7 @@ function createTestOrder(User $user, OrderStatus $status = OrderStatus::PendingP
 
     $order = Order::query()->create([
         'user_id' => $user->id,
-        'order_number' => 'MF-' . date('Ymd') . '-' . strtoupper(Str::random(6)),
+        'order_number' => 'MF-'.date('Ymd').'-'.strtoupper(Str::random(6)),
         'public_token' => Str::random(40),
         'idempotency_key' => Str::uuid()->toString(),
         'customer_name' => $user->name,
@@ -245,7 +245,7 @@ test('guest customer can cancel pending order via secure public token', function
         ->assertStatus(422);
 
     // Invalid token returns 404
-    $this->postJson("/api/v1/orders/token-totalmente-invalido-12345/cancel")
+    $this->postJson('/api/v1/orders/token-totalmente-invalido-12345/cancel')
         ->assertNotFound();
 });
 

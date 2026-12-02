@@ -1023,7 +1023,7 @@ class ProductCatalogAgent
             ."1. Use EXCLUSIVAMENTE os fatos confirmados enviados no JSON. NUNCA invente composição química, ingredientes, hipoalergenicidade, registro ANVISA, certificações, tempo de garantia, rendimento ou benefícios clínicos não informados.\n"
             ."2. Entregue `description` em texto limpo separado por quebras de linha duplas (\\n\\n) entre 2 parágrafos curtos (sem tags HTML cruas como <p> ou <span>).\n"
             ."3. Evite clichês vazios como 'descubra a combinação perfeita de qualidade e inovação'.\n"
-            ."4. `short_description` deve ter até 180 caracteres e `seo_description` até 155 caracteres.";
+            .'4. `short_description` deve ter até 180 caracteres e `seo_description` até 155 caracteres.';
 
         $llm = $this->provider->chatStructured(
             'catalog',

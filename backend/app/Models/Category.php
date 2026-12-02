@@ -25,6 +25,7 @@ class Category extends Model
             app(CategoryHierarchyService::class)->clearCaches();
         });
     }
+
     /** @return BelongsTo<Category, $this> */
     public function parent(): BelongsTo
     {

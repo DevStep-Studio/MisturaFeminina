@@ -12,6 +12,7 @@ use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\Refund;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
 
 class GoogleAnalyticsService
@@ -344,7 +345,7 @@ class GoogleAnalyticsService
     }
 
     /**
-     * @param  \Illuminate\Support\Collection<int, AnalyticsEvent>  $events
+     * @param  Collection<int, AnalyticsEvent>  $events
      * @return list<array<string, mixed>>
      */
     private function computeLocalViewsWithoutPurchases($events, Carbon $start, Carbon $end): array
@@ -402,7 +403,7 @@ class GoogleAnalyticsService
     }
 
     /**
-     * @param  \Illuminate\Support\Collection<int, AnalyticsEvent>  $events
+     * @param  Collection<int, AnalyticsEvent>  $events
      * @return list<array<string, mixed>>
      */
     private function buildLocalUtmChannels($events): array
@@ -507,7 +508,7 @@ class GoogleAnalyticsService
     }
 
     /**
-     * @param  \Illuminate\Support\Collection<int, AnalyticsEvent>  $events
+     * @param  Collection<int, AnalyticsEvent>  $events
      * @return list<array<string, mixed>>
      */
     private function buildEventsAudit($events, bool $validTag, int $refundsCount): array

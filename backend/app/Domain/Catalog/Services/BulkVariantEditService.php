@@ -659,6 +659,7 @@ class BulkVariantEditService
 
                                 continue;
                             }
+
                             continue;
                         }
                     }

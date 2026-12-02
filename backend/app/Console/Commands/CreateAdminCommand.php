@@ -9,8 +9,6 @@ use App\Domain\Shared\Enums\RoleSlug;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 
 class CreateAdminCommand extends Command
 {
@@ -52,6 +50,7 @@ class CreateAdminCommand extends Command
         $superRole = Role::query()->where('slug', RoleSlug::Superadmin->value)->first();
         if (! $superRole) {
             $this->error('Papel de superadministrador não encontrado.');
+
             return Command::FAILURE;
         }
 
@@ -67,7 +66,7 @@ class CreateAdminCommand extends Command
 
         $user->roles()->syncWithoutDetaching([$superRole->id]);
 
-        $this->info("✓ Administrador configurado com sucesso!");
+        $this->info('✓ Administrador configurado com sucesso!');
         $this->table(
             ['Campo', 'Valor'],
             [

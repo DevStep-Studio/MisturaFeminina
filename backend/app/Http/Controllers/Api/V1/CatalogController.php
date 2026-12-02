@@ -8,6 +8,7 @@ use App\Domain\Admin\Services\IntelligentReportsService;
 use App\Domain\Catalog\Services\CategoryHierarchyService;
 use App\Domain\Catalog\Services\ProductAttributeService;
 use App\Domain\Catalog\Services\RestockNotificationService;
+use App\Domain\Media\Services\MediaUploadService;
 use App\Domain\Settings\Services\StoreSettingsService;
 use App\Domain\Shipping\Services\ShippingQuoteService;
 use App\Domain\Wholesale\Services\WholesalePricingService;
@@ -117,9 +118,9 @@ class CatalogController extends Controller
                 ->where('placement', 'category_top')
                 ->where(function ($q) use ($slug) {
                     $q->where('cta_url', '/categoria/'.$slug)
-                      ->orWhere('cta_url', '/categorias')
-                      ->orWhereNull('cta_url')
-                      ->orWhere('cta_url', '');
+                        ->orWhere('cta_url', '/categorias')
+                        ->orWhereNull('cta_url')
+                        ->orWhere('cta_url', '');
                 })
                 ->orderByRaw("CASE WHEN cta_url = '/categoria/{$slug}' THEN 0 WHEN cta_url = '/categorias' THEN 1 ELSE 2 END")
                 ->orderBy('sort_order')
@@ -524,8 +525,8 @@ class CatalogController extends Controller
         ]);
 
         $file = $request->file('file');
-        /** @var \App\Domain\Media\Services\MediaUploadService $mediaUploadService */
-        $mediaUploadService = app(\App\Domain\Media\Services\MediaUploadService::class);
+        /** @var MediaUploadService $mediaUploadService */
+        $mediaUploadService = app(MediaUploadService::class);
         $asset = $mediaUploadService->uploadImage(
             $file,
             $request->user(),
@@ -567,14 +568,14 @@ class CatalogController extends Controller
         // Privacy hygiene: format as First Name + Last Initial (e.g. "Mariana S.") if multiple words
         $nameParts = preg_split('/\s+/', trim((string) $rawAuthorName)) ?: ['Cliente'];
         $cleanAuthorName = count($nameParts) > 1
-            ? $nameParts[0] . ' ' . mb_substr($nameParts[count($nameParts) - 1], 0, 1) . '.'
+            ? $nameParts[0].' '.mb_substr($nameParts[count($nameParts) - 1], 0, 1).'.'
             : ($nameParts[0] ?: 'Cliente');
 
         $variantName = null;
         if (! empty($validated['variant_id'])) {
             $variant = ProductVariant::query()->where('product_id', $product->id)->find((int) $validated['variant_id']);
             if ($variant) {
-                $variantName = $variant->name . ($variant->shade_code ? " ({$variant->shade_code})" : '');
+                $variantName = $variant->name.($variant->shade_code ? " ({$variant->shade_code})" : '');
             }
         }
 

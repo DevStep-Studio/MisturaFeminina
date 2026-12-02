@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 use App\Domain\Security\Services\TotpService;
+use App\Domain\Shared\Enums\OrderStatus;
 use App\Models\Category;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\User;
 use Database\Seeders\DemoStoreSeeder;
@@ -12,6 +14,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
 
@@ -188,10 +191,10 @@ test('admin can create, list on home, and delete dynamic niche home sections wit
 
 test('admin can fetch enriched packing list with valid items and sender details and update shipping address', function (): void {
     $admin = User::query()->where('email', 'admin@misturafeminina.local')->firstOrFail();
-    
+
     $order = Order::query()->create([
         'order_number' => 'MF-TEST-1062',
-        'public_token' => \Illuminate\Support\Str::uuid()->toString(),
+        'public_token' => Str::uuid()->toString(),
         'idempotency_key' => 'idem-test-1062',
         'is_guest' => true,
         'customer_name' => 'Cliente Teste Romaneio',
@@ -214,11 +217,11 @@ test('admin can fetch enriched packing list with valid items and sender details 
         'shipping_cents' => 1500,
         'tax_cents' => 0,
         'total_cents' => 6500,
-        'status' => \App\Domain\Shared\Enums\OrderStatus::Paid,
+        'status' => OrderStatus::Paid,
         'paid_at' => now(),
     ]);
 
-    \App\Models\OrderItem::query()->create([
+    OrderItem::query()->create([
         'order_id' => $order->id,
         'product_name_snapshot' => 'Esmalte em Gel Alta Duração 15ml',
         'variant_name_snapshot' => 'Rosé Antigo 012',
@@ -235,7 +238,7 @@ test('admin can fetch enriched packing list with valid items and sender details 
     $data = $response->json('data');
     expect($data['order_number'])->toBe('MF-TEST-1062');
     expect($data['items'])->toHaveCount(1);
-    
+
     // Check item keys are present and never undefined
     $firstItem = $data['items'][0];
     expect($firstItem['sku'])->toBe('MF-ESM-001-ROS');

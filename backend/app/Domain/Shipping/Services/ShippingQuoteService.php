@@ -9,7 +9,6 @@ use App\Domain\Settings\Services\StoreSettingsService;
 use App\Domain\Shipping\Contracts\ShippingProvider;
 use App\Domain\Shipping\Providers\CorreiosProvider;
 use App\Domain\Shipping\Providers\MelhorEnvioProvider;
-use App\Domain\Shipping\Services\RegionalFreeShippingService;
 use App\Models\Cart;
 use App\Models\Product;
 use App\Models\ShippingQuote;

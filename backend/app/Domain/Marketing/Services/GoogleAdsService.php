@@ -290,13 +290,13 @@ class GoogleAdsService
             $headers['login-customer-id'] = $loginCustomerId;
         }
 
-        $gaql = "SELECT campaign.id, campaign.name, campaign.status, campaign.advertising_channel_type, "
-            ."campaign_budget.amount_micros, metrics.impressions, metrics.clicks, metrics.cost_micros, "
-            ."metrics.conversions, metrics.conversions_value "
-            ."FROM campaign "
+        $gaql = 'SELECT campaign.id, campaign.name, campaign.status, campaign.advertising_channel_type, '
+            .'campaign_budget.amount_micros, metrics.impressions, metrics.clicks, metrics.cost_micros, '
+            .'metrics.conversions, metrics.conversions_value '
+            .'FROM campaign '
             ."WHERE segments.date BETWEEN '{$startDate}' AND '{$endDate}' "
             ."AND campaign.status != 'REMOVED' "
-            ."ORDER BY metrics.cost_micros DESC LIMIT 50";
+            .'ORDER BY metrics.cost_micros DESC LIMIT 50';
 
         $res = Http::withToken($accessToken)
             ->withHeaders($headers)

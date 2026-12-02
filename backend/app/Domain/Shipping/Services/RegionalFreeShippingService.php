@@ -90,7 +90,7 @@ class RegionalFreeShippingService
     /**
      * Salva ou atualiza as regras no banco de dados.
      *
-     * @param list<array<string, mixed>> $rules
+     * @param  list<array<string, mixed>>  $rules
      */
     public function saveRules(array $rules): array
     {
@@ -288,7 +288,7 @@ class RegionalFreeShippingService
         if ($isUnlocked) {
             $msg = "Você ganhou frete grátis para o {$uf} nas opções elegíveis!";
         } else {
-            $formattedRemaining = 'R$ ' . number_format($remainingCents / 100, 2, ',', '.');
+            $formattedRemaining = 'R$ '.number_format($remainingCents / 100, 2, ',', '.');
             $msg = "Faltam {$formattedRemaining} para você ganhar frete grátis no {$uf}.";
         }
 

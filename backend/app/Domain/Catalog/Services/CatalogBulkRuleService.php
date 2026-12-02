@@ -7,7 +7,6 @@ namespace App\Domain\Catalog\Services;
 use App\Domain\Security\Services\AuditLogger;
 use App\Domain\Shared\Enums\InventoryMovementType;
 use App\Domain\Wholesale\Services\WholesalePricingService;
-use App\Http\Controllers\SeoController;
 use App\Jobs\ProcessCatalogBulkRuleJob;
 use App\Models\Brand;
 use App\Models\BulkEditBatch;

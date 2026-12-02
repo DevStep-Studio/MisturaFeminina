@@ -257,7 +257,7 @@ class AccountController extends Controller
 
         if (! in_array($order->status, [OrderStatus::PendingPayment, OrderStatus::PaymentFailed], true)) {
             throw ValidationException::withMessages([
-                'order' => ['Este pedido não pode ser cancelado no status atual (' . $order->status->label() . ').'],
+                'order' => ['Este pedido não pode ser cancelado no status atual ('.$order->status->label().').'],
             ]);
         }
 
@@ -267,7 +267,7 @@ class AccountController extends Controller
             $order->update([
                 'status' => OrderStatus::Cancelled,
                 'cancelled_at' => now(),
-                'notes_internal' => trim(($order->notes_internal ?? '') . "\n" . 'Cancelado pelo cliente: ' . $reason),
+                'notes_internal' => trim(($order->notes_internal ?? '')."\n".'Cancelado pelo cliente: '.$reason),
             ]);
 
             OrderStatusHistory::query()->create([
@@ -275,7 +275,7 @@ class AccountController extends Controller
                 'user_id' => $user?->id,
                 'from_status' => $oldStatus->value,
                 'to_status' => OrderStatus::Cancelled->value,
-                'note' => 'Cancelado pelo cliente: ' . $reason,
+                'note' => 'Cancelado pelo cliente: '.$reason,
             ]);
 
             $this->inventory->releaseReservation($order, 'Cancelado pelo cliente');

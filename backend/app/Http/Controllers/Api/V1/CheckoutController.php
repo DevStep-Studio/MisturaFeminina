@@ -8,6 +8,7 @@ use App\Domain\Cart\Services\CartService;
 use App\Domain\Catalog\Services\InventoryService;
 use App\Domain\Checkout\Services\CheckoutService;
 use App\Domain\Orders\Services\AssistedOrderService;
+use App\Domain\Payments\Services\PaymentGateway;
 use App\Domain\Payments\Services\PaymentService;
 use App\Domain\Payments\Services\PaymentSettings;
 use App\Domain\Security\Services\AuditLogger;
@@ -55,7 +56,8 @@ class CheckoutController extends Controller
         $env = (string) $settings->get('plupag', 'environment', 'sandbox');
 
         try {
-            $res = app(\App\Domain\Payments\Services\PaymentGateway::class)->simulateInstallments($env, $amount, $maxInstallments);
+            $res = app(PaymentGateway::class)->simulateInstallments($env, $amount, $maxInstallments);
+
             return response()->json(['data' => $res]);
         } catch (\Throwable $e) {
             return response()->json(['message' => 'Não foi possível simular parcelas.'], 502);
@@ -274,7 +276,7 @@ class CheckoutController extends Controller
 
         if (! in_array($order->status, [OrderStatus::PendingPayment, OrderStatus::PaymentFailed], true)) {
             throw ValidationException::withMessages([
-                'order' => ['Este pedido não pode ser cancelado no status atual (' . $order->status->label() . ').'],
+                'order' => ['Este pedido não pode ser cancelado no status atual ('.$order->status->label().').'],
             ]);
         }
 
@@ -286,7 +288,7 @@ class CheckoutController extends Controller
             $order->update([
                 'status' => OrderStatus::Cancelled,
                 'cancelled_at' => now(),
-                'notes_internal' => trim(($order->notes_internal ?? '') . "\n" . 'Cancelado pelo cliente via link do pedido: ' . $reason),
+                'notes_internal' => trim(($order->notes_internal ?? '')."\n".'Cancelado pelo cliente via link do pedido: '.$reason),
             ]);
 
             OrderStatusHistory::query()->create([
@@ -294,7 +296,7 @@ class CheckoutController extends Controller
                 'user_id' => $user?->id,
                 'from_status' => $oldStatus->value,
                 'to_status' => OrderStatus::Cancelled->value,
-                'note' => 'Cancelado pelo cliente via link: ' . $reason,
+                'note' => 'Cancelado pelo cliente via link: '.$reason,
             ]);
 
             $this->inventory->releaseReservation($order, 'Cancelado pelo cliente via link público');

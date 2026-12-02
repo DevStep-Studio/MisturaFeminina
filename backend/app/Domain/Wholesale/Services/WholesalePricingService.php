@@ -22,6 +22,7 @@ class WholesalePricingService
     {
         $this->rawRulesCache = null;
     }
+
     /**
      * Calculate wholesale pricing for an active cart.
      *

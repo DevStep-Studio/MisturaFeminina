@@ -10,6 +10,7 @@ use App\Models\MarketingIntegration;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\StoreSetting;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
@@ -685,7 +686,7 @@ class GoogleMerchantFeedService
         return null;
     }
 
-    /** @param  \Illuminate\Support\Collection<int, Category>  $allCategories */
+    /** @param  Collection<int, Category>  $allCategories */
     private function resolveCategoryPath(Product $product, $allCategories): ?string
     {
         $primary = $product->categories->first();

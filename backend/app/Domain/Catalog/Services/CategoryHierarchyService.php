@@ -187,7 +187,7 @@ class CategoryHierarchyService
     /**
      * Recursively searches for a category node in a tree.
      *
-     * @param list<array<string, mixed>> $tree
+     * @param  list<array<string, mixed>>  $tree
      * @return array<string, mixed>|null
      */
     public function findNodeInTree(array $tree, int $categoryId): ?array

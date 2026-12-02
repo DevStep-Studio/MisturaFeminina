@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use App\Domain\Shared\Enums\ProductType;
-use Carbon\CarbonInterface;
 use App\Domain\Catalog\Services\CategoryHierarchyService;
+use App\Domain\Shared\Enums\ProductType;
+use App\Http\Controllers\SeoController;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Model;
@@ -52,18 +53,18 @@ class Product extends Model
     protected static function booted(): void
     {
         static::saved(function (): void {
-            \App\Http\Controllers\SeoController::clearCaches();
-            app(\App\Domain\Catalog\Services\CategoryHierarchyService::class)->clearCaches();
+            SeoController::clearCaches();
+            app(CategoryHierarchyService::class)->clearCaches();
         });
 
         static::deleted(function (): void {
-            \App\Http\Controllers\SeoController::clearCaches();
-            app(\App\Domain\Catalog\Services\CategoryHierarchyService::class)->clearCaches();
+            SeoController::clearCaches();
+            app(CategoryHierarchyService::class)->clearCaches();
         });
 
         static::restored(function (): void {
-            \App\Http\Controllers\SeoController::clearCaches();
-            app(\App\Domain\Catalog\Services\CategoryHierarchyService::class)->clearCaches();
+            SeoController::clearCaches();
+            app(CategoryHierarchyService::class)->clearCaches();
         });
     }
 

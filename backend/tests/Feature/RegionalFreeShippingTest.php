@@ -230,7 +230,6 @@ test('cotação de frete mantém cobrança normal quando abaixo do mínimo da re
     expect($pac['is_free_shipping'])->toBeFalse();
 });
 
-
 test('recalcula a regra e elegibilidade de frete quando o CEP do carrinho muda', function (): void {
     /** @var CartService $cartService */
     $cartService = app(CartService::class);
