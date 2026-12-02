@@ -107,6 +107,9 @@ class MarketingIntegrationsService
             'google_analytics_4' => $this->verifyGa4($integration, $creds),
             'google_ads' => $this->verifyGoogleAds($integration, $creds),
             'google_merchant_center' => $this->verifyMerchantCenter($integration),
+            'meta_ads' => $this->verifyMetaAds($integration, $creds),
+            'meta_capi' => $this->verifyMetaCapi($integration, $creds),
+            'instagram_graph' => app(InstagramPublishingService::class)->inspectConnection(),
             default => $this->verifyGeneric($integration, $creds),
         };
 
@@ -286,6 +289,95 @@ class MarketingIntegrationsService
             return [
                 'status' => 'error',
                 'message' => 'Falha ao conectar no Google Ads: '.$e->getMessage(),
+                'missing_fields' => [],
+            ];
+        }
+    }
+
+    /** @return array{status: string, message: string, missing_fields: list<string>} */
+    private function verifyMetaAds(MarketingIntegration $integration, array $creds): array
+    {
+        $accountId = trim((string) ($integration->account_id ?? ''));
+        $token = trim((string) ($creds['access_token'] ?? ''));
+
+        if ($accountId === '' || $token === '') {
+            return [
+                'status' => 'not_configured',
+                'message' => 'Configure o Ad Account ID (act_...) e o Access Token da Meta Marketing API.',
+                'missing_fields' => array_values(array_filter([
+                    $accountId === '' ? 'account_id' : null,
+                    $token === '' ? 'access_token' : null,
+                ])),
+            ];
+        }
+
+        $actPath = str_starts_with($accountId, 'act_') ? $accountId : "act_{$accountId}";
+        try {
+            $res = Http::timeout(10)->acceptJson()->get("https://graph.facebook.com/v21.0/{$actPath}", [
+                'fields' => 'id,name,currency,account_status',
+                'access_token' => $token,
+            ]);
+            if (! $res->successful()) {
+                return [
+                    'status' => 'error',
+                    'message' => 'Meta Ads API recusou a consulta: ' . (string) ($res->json('error.message') ?? 'HTTP ' . $res->status()),
+                    'missing_fields' => [],
+                ];
+            }
+
+            return [
+                'status' => 'connected',
+                'message' => "Conta Meta Ads ({$actPath}) conectada em modo de leitura.",
+                'missing_fields' => [],
+            ];
+        } catch (\Throwable $e) {
+            return [
+                'status' => 'error',
+                'message' => 'Falha ao consultar Meta Ads API: ' . $e->getMessage(),
+                'missing_fields' => [],
+            ];
+        }
+    }
+
+    /** @return array{status: string, message: string, missing_fields: list<string>} */
+    private function verifyMetaCapi(MarketingIntegration $integration, array $creds): array
+    {
+        $pixelId = trim((string) ($integration->pixel_id ?? ''));
+        $token = trim((string) ($creds['access_token'] ?? ''));
+
+        if ($pixelId === '' || $token === '') {
+            return [
+                'status' => 'not_configured',
+                'message' => 'Configure o Pixel/Dataset ID e o Access Token da Meta Conversions API.',
+                'missing_fields' => array_values(array_filter([
+                    $pixelId === '' ? 'pixel_id' : null,
+                    $token === '' ? 'access_token' : null,
+                ])),
+            ];
+        }
+
+        try {
+            $res = Http::timeout(10)->acceptJson()->get("https://graph.facebook.com/v21.0/{$pixelId}", [
+                'fields' => 'id,name',
+                'access_token' => $token,
+            ]);
+            if (! $res->successful()) {
+                return [
+                    'status' => 'error',
+                    'message' => 'Meta CAPI recusou a consulta ao Pixel: ' . (string) ($res->json('error.message') ?? 'HTTP ' . $res->status()),
+                    'missing_fields' => [],
+                ];
+            }
+
+            return [
+                'status' => 'connected',
+                'message' => "Meta Conversions API pronta para o Pixel {$pixelId} (deduplicação via event_id ativa).",
+                'missing_fields' => [],
+            ];
+        } catch (\Throwable $e) {
+            return [
+                'status' => 'error',
+                'message' => 'Falha ao verificar Meta CAPI: ' . $e->getMessage(),
                 'missing_fields' => [],
             ];
         }

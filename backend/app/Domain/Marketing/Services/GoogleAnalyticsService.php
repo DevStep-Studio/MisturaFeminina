@@ -166,6 +166,83 @@ class GoogleAnalyticsService
     }
 
     /**
+     * Records a confirmed purchase in internal analytics and, if GA4 Measurement Protocol
+     * is configured (measurement_id + api_secret), dispatches the server-side `purchase` event.
+     * Deduplicated by order ID so webhook retries never double-count a sale.
+     */
+    public function recordOrderPurchase(Order $order): void
+    {
+        $order->loadMissing('items');
+        $itemsPayload = $order->items->map(fn (OrderItem $it): array => [
+            'item_id' => $it->sku_snapshot,
+            'item_name' => $it->product_name_snapshot,
+            'price' => round(((int) $it->unit_price_cents) / 100, 2),
+            'quantity' => (int) $it->quantity,
+        ])->values()->all();
+
+        $dedupSession = "purchase:order:{$order->id}";
+        $alreadyRecorded = AnalyticsEvent::query()
+            ->where('event_name', 'purchase')
+            ->where('session_id', $dedupSession)
+            ->exists();
+
+        if ($alreadyRecorded) {
+            return;
+        }
+
+        AnalyticsEvent::query()->create([
+            'session_id' => $dedupSession,
+            'user_id' => $order->user_id,
+            'order_id' => $order->id,
+            'event_name' => 'purchase',
+            'path' => '/webhook/payment',
+            'payload' => [
+                'transaction_id' => $order->order_number,
+                'value' => round(((int) $order->total_cents) / 100, 2),
+                'shipping' => round(((int) $order->shipping_cents) / 100, 2),
+                'currency' => 'BRL',
+                'items' => $itemsPayload,
+            ],
+        ]);
+
+        $integration = MarketingIntegration::query()->where('platform', 'google_analytics_4')->first();
+        if (! $integration) {
+            return;
+        }
+
+        $measurementId = strtoupper(trim((string) ($integration->pixel_id ?? '')));
+        $creds = $this->merchantFeed->decryptCredentials($integration->encrypted_credentials);
+        $apiSecret = trim((string) ($creds['api_secret'] ?? ''));
+
+        if ($measurementId === '' || preg_match('/^G-X+$/', $measurementId) === 1 || $apiSecret === '') {
+            return;
+        }
+
+        try {
+            Http::timeout(8)->post(
+                "https://www.google-analytics.com/mp/collect?measurement_id={$measurementId}&api_secret={$apiSecret}",
+                [
+                    'client_id' => "server.order.{$order->id}",
+                    'events' => [
+                        [
+                            'name' => 'purchase',
+                            'params' => [
+                                'transaction_id' => $order->order_number,
+                                'value' => round(((int) $order->total_cents) / 100, 2),
+                                'shipping' => round(((int) $order->shipping_cents) / 100, 2),
+                                'currency' => 'BRL',
+                                'items' => $itemsPayload,
+                            ],
+                        ],
+                    ],
+                ]
+            );
+        } catch (\Throwable) {
+            // Never block payment confirmation on external telemetry network failures
+        }
+    }
+
+    /**
      * Dispatches a server-side GA4 Measurement Protocol refund event when configured,
      * and always records a PII-free internal AnalyticsEvent deduplicated by refund ID.
      */

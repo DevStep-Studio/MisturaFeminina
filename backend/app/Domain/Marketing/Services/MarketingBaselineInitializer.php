@@ -122,6 +122,18 @@ class MarketingBaselineInitializer
                 'last_healthcheck_status' => 'not_configured',
                 'last_healthcheck_message' => 'Pendente de configuração do Pixel ID e Access Token CAPI.',
             ],
+            [
+                'platform' => 'instagram_graph',
+                'name' => 'Instagram Business (Graph API)',
+                'status' => 'not_configured',
+                'account_id' => null,
+                'account_name' => null,
+                'property_id' => null,
+                'pixel_id' => null,
+                'settings' => ['supported_formats' => ['FEED_IMAGE', 'CAROUSEL', 'REELS', 'STORY']],
+                'last_healthcheck_status' => 'not_configured',
+                'last_healthcheck_message' => 'Pendente de vinculação do ID da conta Instagram Business e Access Token.',
+            ],
         ];
 
         foreach ($definitions as $def) {

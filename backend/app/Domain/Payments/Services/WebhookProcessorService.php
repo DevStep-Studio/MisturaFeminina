@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Domain\Payments\Services;
 
 use App\Domain\Catalog\Services\InventoryService;
+use App\Domain\Marketing\Services\GoogleAnalyticsService;
+use App\Domain\Marketing\Services\MetaConversionsApiService;
 use App\Domain\Orders\Services\OrderCostService;
 use App\Domain\Shared\Enums\OrderStatus;
 use App\Domain\Shared\Enums\PaymentStatus;
@@ -18,11 +20,13 @@ class WebhookProcessorService
     public function __construct(
         private readonly InventoryService $inventory,
         private readonly OrderCostService $orderCost,
+        private readonly ?GoogleAnalyticsService $analytics = null,
+        private readonly ?MetaConversionsApiService $metaCapi = null,
     ) {}
 
     public function applyPaymentTransition(Payment $payment, PaymentStatus $newStatus, int $feeCents = 0, string $note = ''): void
     {
-        DB::transaction(function () use ($payment, $newStatus, $feeCents, $note): ?array {
+        $transitionResult = DB::transaction(function () use ($payment, $newStatus, $feeCents, $note): ?array {
             /** @var Order $order */
             $order = Order::query()->whereKey($payment->order_id)->lockForUpdate()->firstOrFail();
             /** @var Payment $lockedPayment */
@@ -91,5 +95,19 @@ class WebhookProcessorService
             return null;
         });
 
+        if (is_array($transitionResult) && ($transitionResult['status'] ?? null) === OrderStatus::Paid && ($transitionResult['order'] ?? null) instanceof Order) {
+            /** @var Order $paidOrder */
+            $paidOrder = $transitionResult['order'];
+            try {
+                ($this->analytics ?? app(GoogleAnalyticsService::class))->recordOrderPurchase($paidOrder);
+            } catch (\Throwable) {
+                // Não bloqueia confirmação financeira do pedido
+            }
+            try {
+                ($this->metaCapi ?? app(MetaConversionsApiService::class))->sendPurchase($paidOrder);
+            } catch (\Throwable) {
+                // Não bloqueia confirmação financeira do pedido
+            }
+        }
     }
 }

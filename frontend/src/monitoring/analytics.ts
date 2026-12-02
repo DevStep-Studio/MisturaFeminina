@@ -666,15 +666,16 @@ export function trackPurchase(params: {
 
   try {
     if (typeof window !== "undefined") {
-      const raw = window.sessionStorage.getItem(TRACKED_PURCHASES_KEY) || "[]";
+      const storage = window.localStorage || window.sessionStorage;
+      const raw = storage.getItem(TRACKED_PURCHASES_KEY) || "[]";
       const tracked: string[] = JSON.parse(raw);
       if (tracked.includes(params.transaction_id)) {
         return;
       }
       tracked.push(params.transaction_id);
-      window.sessionStorage.setItem(
+      storage.setItem(
         TRACKED_PURCHASES_KEY,
-        JSON.stringify(tracked),
+        JSON.stringify(tracked.slice(-100)),
       );
     }
   } catch {
