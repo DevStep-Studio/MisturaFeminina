@@ -81,7 +81,7 @@ export function isValidMetaPixelId(raw?: string | null): boolean {
 
 const envGa4 = import.meta.env.VITE_GA4_MEASUREMENT_ID?.trim() || "";
 const envGtm = import.meta.env.VITE_GTM_ID?.trim() || "";
-const envMetaPixel = import.meta.env.VITE_META_PIXEL_ID?.trim() || "";
+const envMetaPixel = import.meta.env.VITE_META_PIXEL_ID?.trim() || "1811779646759525";
 
 let activeGa4Id = isValidGa4MeasurementId(envGa4) ? envGa4.toUpperCase() : "";
 let activeGtmId = isValidGtmId(envGtm) ? envGtm.toUpperCase() : "";
@@ -221,7 +221,7 @@ function loadScripts() {
     typeof document === "undefined" ||
     !runtimeAllowed ||
     consent() === "denied" ||
-    (!activeGa4Id && !activeGtmId)
+    (!activeGa4Id && !activeGtmId && !activeMetaPixelId)
   ) {
     return;
   }
