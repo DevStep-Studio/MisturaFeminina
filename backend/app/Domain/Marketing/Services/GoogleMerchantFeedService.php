@@ -141,7 +141,7 @@ class GoogleMerchantFeedService
             $isMultiVariant = $product->usesVariations() && $activeVariants->count() > 1;
             $defaultVariant = $activeVariants->firstWhere('is_default', true) ?? $activeVariants->first();
 
-            $basePriceCents = (int) ($defaultVariant?->price_cents ?? $product->price_cents);
+            $basePriceCents = (int) ($defaultVariant->price_cents ?? $product->price_cents);
             $effectivePriceCents = $defaultVariant
                 ? $defaultVariant->effectivePriceCents()
                 : $product->effectivePriceCents();
@@ -263,26 +263,24 @@ class GoogleMerchantFeedService
 
                     $vOptionValues = is_array($variant->option_values)
                         ? $variant->option_values
-                        : (is_string($variant->option_values) ? json_decode($variant->option_values, true) : []);
+                        : [];
 
                     $vColor = trim((string) ($variant->color_family ?: $variant->shade_code ?: ''));
                     $vSize = null;
 
-                    if (is_array($vOptionValues)) {
-                        foreach ($vOptionValues as $opt) {
-                            $attrSlug = mb_strtolower((string) ($opt['attribute_slug'] ?? $opt['attribute_name'] ?? ''));
-                            $val = trim((string) ($opt['value'] ?? ''));
-                            if ($val === '') {
-                                continue;
+                    foreach ($vOptionValues as $opt) {
+                        $attrSlug = mb_strtolower((string) ($opt['attribute_slug'] ?? $opt['attribute_name'] ?? ''));
+                        $val = trim((string) ($opt['value'] ?? ''));
+                        if ($val === '') {
+                            continue;
+                        }
+                        if (str_contains($attrSlug, 'cor') || str_contains($attrSlug, 'tonalidade') || str_contains($attrSlug, 'color') || str_contains($attrSlug, 'shade')) {
+                            if ($vColor === '') {
+                                $vColor = $val;
                             }
-                            if (str_contains($attrSlug, 'cor') || str_contains($attrSlug, 'tonalidade') || str_contains($attrSlug, 'color') || str_contains($attrSlug, 'shade')) {
-                                if ($vColor === '') {
-                                    $vColor = $val;
-                                }
-                            } elseif (str_contains($attrSlug, 'tamanho') || str_contains($attrSlug, 'volume') || str_contains($attrSlug, 'size') || str_contains($attrSlug, 'peso') || str_contains($attrSlug, 'opcao')) {
-                                if ($vSize === null) {
-                                    $vSize = $val;
-                                }
+                        } elseif (str_contains($attrSlug, 'tamanho') || str_contains($attrSlug, 'volume') || str_contains($attrSlug, 'size') || str_contains($attrSlug, 'peso') || str_contains($attrSlug, 'opcao')) {
+                            if ($vSize === null) {
+                                $vSize = $val;
                             }
                         }
                     }
@@ -309,7 +307,7 @@ class GoogleMerchantFeedService
                         'mpn' => $vMpn !== '' ? $vMpn : null,
                         'product_type' => $categoryPath,
                         'color' => $vColor !== '' ? $vColor : null,
-                        'size' => $vSize !== null && $vSize !== '' ? $vSize : null,
+                        'size' => $vSize !== null ? $vSize : null,
                         'weight_grams' => ($vWeightGrams > 0) ? $vWeightGrams : null,
                     ]));
 
@@ -345,7 +343,7 @@ class GoogleMerchantFeedService
                 $inStock = $defaultVariant ? $defaultVariant->isSellable() : ($totalAvailableStock > 0);
                 $itemId = trim((string) ($defaultVariant?->sku ?: $sku));
                 $mpn = trim((string) ($defaultVariant?->supplier_code ?: $product->supplier_code ?: ''));
-                $weightGrams = $defaultVariant?->weight_grams ?? $product->weight_grams;
+                $weightGrams = $defaultVariant->weight_grams ?? $product->weight_grams;
 
                 $xmlLines = array_merge($xmlLines, $this->buildXmlItem([
                     'id' => $itemId,
@@ -363,7 +361,7 @@ class GoogleMerchantFeedService
                     'mpn' => $mpn !== '' ? $mpn : null,
                     'product_type' => $categoryPath,
                     'color' => null,
-                    'weight_grams' => ($weightGrams !== null && (int) $weightGrams > 0) ? (int) $weightGrams : null,
+                    'weight_grams' => ((int) $weightGrams > 0) ? (int) $weightGrams : null,
                 ]));
 
                 $emittedItemsCount++;
@@ -703,7 +701,7 @@ class GoogleMerchantFeedService
             $cursor = $cursor->parent_id !== null ? $allCategories->get((int) $cursor->parent_id) : null;
         }
 
-        return $chain !== [] ? implode(' > ', $chain) : null;
+        return implode(' > ', $chain);
     }
 
     /**

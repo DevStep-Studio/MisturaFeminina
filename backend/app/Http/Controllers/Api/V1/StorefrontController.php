@@ -37,7 +37,7 @@ class StorefrontController extends Controller
 
         try {
             $ga4Integration = MarketingIntegration::query()->where('platform', 'google_analytics_4')->first();
-            $ga4Id = strtoupper(trim((string) ($ga4Integration?->pixel_id ?? '')));
+            $ga4Id = strtoupper(trim((string) ($ga4Integration->pixel_id ?? '')));
             $gtmId = strtoupper(trim((string) ($ga4Integration?->settings['gtm_id'] ?? '')));
             $config['ga4_measurement_id'] = ($ga4Id !== '' && preg_match('/^G-[A-Z0-9]{4,}$/', $ga4Id) === 1 && preg_match('/^G-X+$/', $ga4Id) !== 1 && $ga4Id !== 'G-MFEMININA01')
                 ? $ga4Id
@@ -52,7 +52,7 @@ class StorefrontController extends Controller
 
         try {
             $metaIntegration = MarketingIntegration::query()->where('platform', 'meta_capi')->first();
-            $metaPixelId = trim((string) ($metaIntegration?->pixel_id ?? $this->settings->get('meta_pixel_id', '')));
+            $metaPixelId = trim((string) ($metaIntegration->pixel_id ?? ''));
             $config['meta_pixel_id'] = ($metaPixelId !== '' && preg_match('/^[0-9]{10,25}$/', $metaPixelId) === 1)
                 ? $metaPixelId
                 : null;

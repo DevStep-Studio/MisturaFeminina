@@ -698,13 +698,14 @@ class AdminCatalogController extends Controller
                 'set' => $qty - $variant->stock_qty,
                 'add' => abs($qty),
                 'subtract' => -abs($qty),
+                default => throw new \UnhandledMatchError('Operação de estoque inválida.'),
             };
             if ($qtyDelta === 0) {
                 return response()->json(['data' => $variant->fresh()]);
             }
             $type = match ($op) {
                 'add' => InventoryMovementType::In,
-                'subtract' => InventoryMovementType::Out,
+                'subtract' => InventoryMovementType::Adjustment,
                 default => InventoryMovementType::Adjustment,
             };
         } else {

@@ -90,8 +90,8 @@ class AdminReportsController extends Controller
             'product_id' => $p->product_id ? (int) $p->product_id : null,
             'sku_snapshot' => (string) $p->sku_snapshot,
             'product_name_snapshot' => (string) $p->product_name_snapshot,
-            'qty_sold' => (int) $p->qty_sold,
-            'revenue_cents' => (int) $p->revenue_cents,
+            'qty_sold' => (int) $p->getAttribute('qty_sold'),
+            'revenue_cents' => (int) $p->getAttribute('revenue_cents'),
             'image_url' => $p->product_id && (isset($reportImagesByProductId[$p->product_id]) || isset($reportVariantImages[$p->product_id]))
                 ? (string) ($reportImagesByProductId[$p->product_id] ?? $reportVariantImages[$p->product_id])
                 : null,

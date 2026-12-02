@@ -37,7 +37,7 @@ class GoogleAdsService
         $integration = MarketingIntegration::query()->where('platform', 'google_ads')->first();
         $creds = $this->merchantFeed->decryptCredentials($integration?->encrypted_credentials);
 
-        $customerId = preg_replace('/\D+/', '', (string) ($integration?->account_id ?? '')) ?? '';
+        $customerId = preg_replace('/\D+/', '', (string) ($integration->account_id ?? '')) ?? '';
         $devToken = trim((string) ($creds['developer_token'] ?? config('services.google_ads.developer_token', '')));
         $clientId = trim((string) ($creds['client_id'] ?? config('services.google_ads.client_id', '')));
         $clientSecret = trim((string) ($creds['client_secret'] ?? config('services.google_ads.client_secret', '')));

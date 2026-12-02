@@ -73,8 +73,8 @@ class RegionalFreeShippingService
      *   name: string,
      *   ufs: list<string>,
      *   min_subtotal_cents: int,
-     *   eligible_service_codes: list<string>,
-     *   is_active: bool
+     *   eligible_service_codes?: list<string>,
+     *   is_active?: bool
      * }>
      */
     public function getRules(): array
@@ -216,8 +216,8 @@ class RegionalFreeShippingService
      *   name: string,
      *   ufs: list<string>,
      *   min_subtotal_cents: int,
-     *   eligible_service_codes: list<string>,
-     *   is_active: bool
+     *   eligible_service_codes?: list<string>,
+     *   is_active?: bool
      * }|null
      */
     public function resolveRuleForUf(string $uf): ?array

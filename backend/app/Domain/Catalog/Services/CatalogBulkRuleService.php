@@ -79,7 +79,7 @@ class CatalogBulkRuleService
             $query->where('is_active', false);
         }
 
-        if (isset($filters['is_active']) && $filters['is_active'] !== '' && $filters['is_active'] !== null) {
+        if (isset($filters['is_active']) && $filters['is_active'] !== '') {
             $query->where('is_active', filter_var($filters['is_active'], FILTER_VALIDATE_BOOLEAN));
         }
 
@@ -267,7 +267,7 @@ class CatalogBulkRuleService
                     $productChanges[] = [
                         'field' => 'brand',
                         'label' => 'Marca',
-                        'old_display' => $product->brand?->name ?? 'Sem marca',
+                        'old_display' => $product->brand->name ?? 'Sem marca',
                         'new_display' => $targetBrand->name,
                     ];
                 }
@@ -275,7 +275,7 @@ class CatalogBulkRuleService
                 $productChanges[] = [
                     'field' => 'brand',
                     'label' => 'Marca',
-                    'old_display' => $product->brand?->name ?? 'Sem marca',
+                    'old_display' => $product->brand->name ?? 'Sem marca',
                     'new_display' => 'Sem marca',
                 ];
             }
@@ -757,13 +757,13 @@ class CatalogBulkRuleService
                             'variant_id' => $variantId,
                             'sku' => (string) $row['sku'],
                             'product_name' => $product->name,
-                            'variant_name' => $variant?->name ?? 'Padrão',
+                            'variant_name' => $variant->name ?? 'Padrão',
                             'reason' => implode(' ', $conflictReasons),
                             'preview_stock_qty' => $snap['stock_qty'] ?? null,
                             'live_stock_qty' => $variant?->stock_qty,
-                            'live_reserved_qty' => $variant?->reserved_qty ?? 0,
+                            'live_reserved_qty' => $variant->reserved_qty ?? 0,
                             'preview_price_cents' => $snap['price_cents'] ?? null,
-                            'live_price_cents' => $variant?->price_cents ?? $product->price_cents,
+                            'live_price_cents' => $variant->price_cents ?? $product->price_cents,
                         ];
 
                         if ($applyValidOnly) {
@@ -969,7 +969,7 @@ class CatalogBulkRuleService
             ];
         });
 
-        if (($result['status'] ?? '') !== 'conflict') {
+        if ($result['status'] !== 'conflict') {
             $this->flushStorefrontCaches();
             $this->audit->record(
                 'catalog.bulk_rule_committed',

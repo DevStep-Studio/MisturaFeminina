@@ -238,7 +238,7 @@ class BulkVariantEditService
                 }
             }
 
-            return array_values($merged);
+            return $merged;
         }
 
         return $rows;
@@ -317,7 +317,7 @@ class BulkVariantEditService
 
             // Blank fields keep existing variant values unless explicitly cleared
             $rawName = trim((string) ($row['name'] ?? ''));
-            $name = $rawName !== '' ? $rawName : ($targetVariant?->name ?? '');
+            $name = $rawName !== '' ? $rawName : ($targetVariant->name ?? '');
 
             $priceProvided = $provided === null
                 ? (array_key_exists('price_cents', $row) && $row['price_cents'] !== null) || (isset($row['price_brl']) && trim((string) $row['price_brl']) !== '')
@@ -490,7 +490,7 @@ class BulkVariantEditService
                 'row_index' => $idx,
                 'variant_id' => $targetVariant?->id,
                 'product_id' => $targetVariant->product_id ?? $productId,
-                'product_name' => $targetVariant?->product?->name ?? ($row['product_name'] ?? ''),
+                'product_name' => $targetVariant->product->name ?? ($row['product_name'] ?? ''),
                 'name' => $name,
                 'shade_code' => isset($row['shade_code']) && trim((string) $row['shade_code']) !== '' ? trim((string) $row['shade_code']) : $targetVariant?->shade_code,
                 'color_family' => isset($row['color_family']) && trim((string) $row['color_family']) !== '' ? trim((string) $row['color_family']) : $targetVariant?->color_family,
@@ -502,11 +502,11 @@ class BulkVariantEditService
                 'cost_provided' => $costProvided,
                 'clear_cost' => $clearCost,
                 'stock_qty' => $stockQty,
-                'reserved_qty' => $targetVariant?->reserved_qty ?? 0,
+                'reserved_qty' => $targetVariant->reserved_qty ?? 0,
                 'expected_updated_at' => $row['expected_updated_at'] ?? $targetVariant?->updated_at?->toIso8601String(),
                 'expected_stock_qty' => array_key_exists('expected_stock_qty', $row) ? $row['expected_stock_qty'] : $targetVariant?->stock_qty,
-                'sort_order' => isset($row['sort_order']) ? (int) $row['sort_order'] : ($targetVariant?->sort_order ?? $idx),
-                'is_active' => array_key_exists('is_active', $row) ? (bool) $row['is_active'] : ($targetVariant?->is_active ?? true),
+                'sort_order' => isset($row['sort_order']) ? (int) $row['sort_order'] : ($targetVariant->sort_order ?? $idx),
+                'is_active' => array_key_exists('is_active', $row) ? (bool) $row['is_active'] : ($targetVariant->is_active ?? true),
                 'action' => $action,
                 'changes' => $changes,
                 'impacts' => array_values(array_unique($impacts)),
@@ -839,7 +839,7 @@ class BulkVariantEditService
         );
 
         return [
-            'status' => $batch?->status ?? 'completed',
+            'status' => $batch->status ?? 'completed',
             'batch' => $batch?->fresh(['items', 'user:id,name']),
             'idempotent_replay' => false,
             'conflicts' => $conflicts,

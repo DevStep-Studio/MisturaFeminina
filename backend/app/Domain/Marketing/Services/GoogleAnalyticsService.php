@@ -38,9 +38,9 @@ class GoogleAnalyticsService
         $integration = MarketingIntegration::query()->where('platform', 'google_analytics_4')->first();
         $creds = $this->merchantFeed->decryptCredentials($integration?->encrypted_credentials);
 
-        $measurementId = strtoupper(trim((string) ($integration?->pixel_id ?? '')));
+        $measurementId = strtoupper(trim((string) ($integration->pixel_id ?? '')));
         $gtmId = strtoupper(trim((string) ($integration?->settings['gtm_id'] ?? '')));
-        $propertyId = preg_replace('/^properties\//i', '', trim((string) ($integration?->property_id ?? ''))) ?? '';
+        $propertyId = preg_replace('/^properties\//i', '', trim((string) ($integration->property_id ?? ''))) ?? '';
         $saJson = trim((string) ($creds['service_account_json'] ?? ''));
 
         $validTag = ($measurementId !== '' && preg_match('/^G-[A-Z0-9]{4,}$/', $measurementId) === 1 && preg_match('/^G-X+$/', $measurementId) !== 1)

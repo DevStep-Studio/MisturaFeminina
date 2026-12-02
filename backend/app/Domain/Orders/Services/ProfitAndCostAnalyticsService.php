@@ -142,7 +142,7 @@ class ProfitAndCostAnalyticsService
                 'label' => $coverageLabel,
             ],
             'comparison' => $comparison,
-            'missing_cost_items' => array_values($missingCostItems),
+            'missing_cost_items' => $missingCostItems,
         ];
     }
 
@@ -345,7 +345,7 @@ class ProfitAndCostAnalyticsService
                 'gross_profit_cents' => $totalsProfit,
                 'gross_margin_pct' => $totalsCoveredRev > 0 ? round(($totalsProfit / $totalsCoveredRev) * 100, 2) : null,
             ],
-            'items' => array_values($allItems),
+            'items' => $allItems,
         ];
     }
 
@@ -460,7 +460,7 @@ class ProfitAndCostAnalyticsService
                     'product_id' => $variant->product_id,
                     'variant_id' => $variant->id,
                     'sku' => $variant->sku,
-                    'product_name' => $variant->product?->name ?? 'Produto',
+                    'product_name' => $variant->product->name ?? 'Produto',
                     'variant_name' => $variant->name,
                     'stock_qty' => $qty,
                 ];

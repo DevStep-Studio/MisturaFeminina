@@ -147,7 +147,7 @@ class SeoAuditService
             $prodIssues = [];
             $prodScore = 95;
 
-            $metaDesc = (string) $prod->meta_description;
+            $metaDesc = (string) $prod->getAttribute('meta_description');
             if (empty($metaDesc) || strlen($metaDesc) < 40) {
                 $prodIssues[] = 'Meta description curta ou ausente';
                 $prodScore -= 20;
@@ -192,7 +192,7 @@ class SeoAuditService
         SeoUrlInspection::query()->insert($inspections);
 
         $totalCrawled = count($inspections);
-        $avgScore = $totalCrawled > 0 ? (int) round($totalScore / $totalCrawled) : 90;
+        $avgScore = (int) round($totalScore / $totalCrawled);
 
         $audit->update([
             'status' => 'completed',
@@ -234,8 +234,8 @@ class SeoAuditService
         if ($entityType === 'product' && $inspection->entity_id) {
             $product = Product::query()->with('brand', 'categories')->find($inspection->entity_id);
             if ($product) {
-                $brandName = $product->brand?->name ?? 'Mistura Feminina';
-                $catName = $product->categories->first()?->name ?? 'Cosméticos';
+                $brandName = $product->brand->name ?? 'Mistura Feminina';
+                $catName = $product->categories->first()->name ?? 'Cosméticos';
 
                 $systemPrompt = 'Você é o especialista sênior de SEO do e-commerce Mistura Feminina (beleza, cosméticos, unhas e atacado). Crie título de SEO (máximo 60 caracteres) e meta description (máximo 155 caracteres) de altíssima conversão, destacando preço de atacado, frete rápido e originalidade.';
                 $userPrompt = "Produto: {$product->name}\nMarca: {$brandName}\nCategoria: {$catName}\nPreço: R$ ".number_format(($product->price_cents) / 100, 2, ',', '.')."\nForneça JSON com title, description e reasoning.";

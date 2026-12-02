@@ -123,7 +123,7 @@ class OrderCostService
 
                 if ($item->cost_recorded_at === null) {
                     $variant = $item->variant;
-                    $product = $variant?->product ?? $item->product;
+                    $product = $variant->product ?? $item->product;
                     $costCents = null;
                     $costSource = 'missing';
 
@@ -156,11 +156,11 @@ class OrderCostService
      *   return_type?: string,
      *   restock_items?: bool,
      *   financial_refund_cents?: int|null,
-     *   reason: string,
+     *   reason?: string,
      *   refund_id?: int|null,
      *   order_occurrence_id?: int|null,
      *   occurred_at?: CarbonInterface|null,
-     *   items?: list<array{order_item_id: int, quantity: int, restock?: bool|null}>
+     *   items?: list<array{order_item_id?: int, quantity?: int, restock?: bool|null}>
      * }  $params
      */
     public function processReturnOrRefund(Order $order, array $params, ?User $actor = null): OrderReturn

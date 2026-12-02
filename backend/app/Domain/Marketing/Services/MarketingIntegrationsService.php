@@ -79,7 +79,7 @@ class MarketingIntegrationsService
             }
         }
 
-        if (isset($payload['settings']) && is_array($payload['settings'])) {
+        if (isset($payload['settings'])) {
             $update['settings'] = array_merge($integration->settings ?? [], $payload['settings']);
         }
 
@@ -124,7 +124,7 @@ class MarketingIntegrationsService
             'status' => $result['status'],
             'latency_ms' => $latencyMs,
             'message' => $result['message'],
-            'missing_fields' => $result['missing_fields'] ?? [],
+            'missing_fields' => $result['missing_fields'],
             'data' => $this->merchantFeed->sanitizeIntegrationForClient($integration->fresh()),
         ];
     }

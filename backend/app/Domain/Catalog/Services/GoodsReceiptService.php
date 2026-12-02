@@ -88,7 +88,7 @@ class GoodsReceiptService
                     'rejected_qty' => $rejectedQty,
                     'discrepancy_reason' => $reason,
                     'discrepancy_notes' => isset($line['discrepancy_notes']) ? (trim((string) $line['discrepancy_notes']) ?: null) : null,
-                    'unit_cost_cents' => isset($line['unit_cost_cents']) && $line['unit_cost_cents'] !== '' && $line['unit_cost_cents'] !== null
+                    'unit_cost_cents' => isset($line['unit_cost_cents']) && $line['unit_cost_cents'] !== ''
                         ? max(0, (int) $line['unit_cost_cents'])
                         : null,
                     'apply_cost_to_sku' => array_key_exists('apply_cost_to_sku', $line) ? (bool) $line['apply_cost_to_sku'] : true,

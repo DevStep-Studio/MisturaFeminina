@@ -15,7 +15,6 @@ use Illuminate\Support\Str;
 class ProductImportValidator
 {
     public function __construct(
-        private readonly AIProviderService $provider,
         private readonly CategoryPathResolver $categoryResolver,
     ) {}
 
@@ -145,7 +144,7 @@ class ProductImportValidator
             $matchedVariant = $existingVariantsBySku->get($sku);
             $matchedProduct = $matchedVariant?->product;
             $gtinConflictProd = $gtin
-                ? ($existingVariantsByGtin->get($gtin)?->product ?? $existingProductsByGtin->get($gtin))
+                ? ($existingVariantsByGtin->get($gtin)->product ?? $existingProductsByGtin->get($gtin))
                 : null;
 
             $duplicateComparison = null;

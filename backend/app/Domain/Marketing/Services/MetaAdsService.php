@@ -41,7 +41,7 @@ class MetaAdsService
             'creatives' => [],
             'capi_audit' => [
                 'pixel_id' => $capiIntegration?->pixel_id,
-                'status' => $capiIntegration?->status ?? 'not_configured',
+                'status' => $capiIntegration->status ?? 'not_configured',
                 'deduplication_rate_pct' => null,
                 'event_match_quality' => null,
                 'server_events' => [],

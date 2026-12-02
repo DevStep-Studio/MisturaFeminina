@@ -646,7 +646,7 @@ class ProductDocumentProcessor
             $multiRows = [];
             foreach ($lines as $idx => $line) {
                 $cleanLine = ltrim($line, "-•* \t");
-                if ($cleanLine === '' || (count($lines) > 1 && $idx === 0 && preg_match('/\b(lista|tabela|fornecedor|custo)\b/iu', $cleanLine) === 1 && ! preg_match('/r\$\s*\d+/iu', $cleanLine))) {
+                if ($cleanLine === '' || ($idx === 0 && preg_match('/\b(lista|tabela|fornecedor|custo)\b/iu', $cleanLine) === 1 && ! preg_match('/r\$\s*\d+/iu', $cleanLine))) {
                     continue;
                 }
                 $packConv = $this->parsePackCostConversion($cleanLine);

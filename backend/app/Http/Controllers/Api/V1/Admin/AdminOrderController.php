@@ -253,7 +253,7 @@ class AdminOrderController extends Controller
 
             $event = null;
             $lastEvent = $shipment->trackingEvents()->latest('id')->first();
-            if (! empty($validated['tracking_description']) && ($lastEvent?->description !== $validated['tracking_description'] || $lastEvent?->location !== ($validated['tracking_location'] ?? null))) {
+            if (! empty($validated['tracking_description']) && ($lastEvent === null || $lastEvent->description !== $validated['tracking_description'] || $lastEvent->location !== ($validated['tracking_location'] ?? null))) {
                 $event = TrackingEvent::query()->create([
                     'shipment_id' => $shipment->id,
                     'occurred_at' => now(),
@@ -380,7 +380,7 @@ class AdminOrderController extends Controller
                 'items' => $returnItemsInput,
             ], $request->user());
 
-            $updatedStatus = $order->fresh()?->status ?? $oldStatus;
+            $updatedStatus = $order->fresh()->status ?? $oldStatus;
             if ($updatedStatus !== $oldStatus) {
                 OrderStatusHistory::query()->create([
                     'order_id' => $order->id,
