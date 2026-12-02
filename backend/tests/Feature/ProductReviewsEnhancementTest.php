@@ -54,7 +54,7 @@ it('marks review as verified purchase if user has paid order with the product', 
     $order = Order::query()->create([
         'user_id' => $user->id,
         'order_number' => 'MF-'.date('Ymd').'-'.strtoupper(Str::random(6)),
-        'public_token' => Str::random(40),
+        'public_token' => Str::uuid()->toString(),
         'idempotency_key' => Str::uuid()->toString(),
         'customer_name' => $user->name,
         'customer_email' => $user->email,

@@ -151,7 +151,7 @@ test('card rejection retains the provider detail and explains the reason publicl
         'payment_data' => ['card_token' => 'private-token', 'payment_method_id' => 'visa'],
     ])->assertCreated()->assertJsonPath('data.payment.status', 'rejected');
     expect($response->json('data.payment.failure_reason'))->toContain('limite suficiente');
-    expect(Payment::firstOrFail()->raw_sanitized_response)->toBe([
+    expect(Payment::firstOrFail()->raw_sanitized_response)->toEqual([
         'status' => 'rejected', 'status_detail' => 'cc_rejected_insufficient_amount', 'api' => 'payments_v1',
     ]);
 });

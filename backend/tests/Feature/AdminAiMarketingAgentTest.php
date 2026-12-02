@@ -265,7 +265,7 @@ class AdminAiMarketingAgentTest extends TestCase
     {
         $order = Order::query()->create([
             'order_number' => 'MF-REFUND-0001',
-            'public_token' => Str::random(40),
+            'public_token' => Str::uuid()->toString(),
             'idempotency_key' => Str::uuid()->toString(),
             'status' => OrderStatus::Paid,
             'customer_name' => 'Cliente Teste',

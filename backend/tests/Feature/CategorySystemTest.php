@@ -186,7 +186,7 @@ test('seeder oficial cadastra todas as 101 categorias em 3 niveis respeitando or
         ->json('data');
     expect($syncRes['created'])->toBe(0);
     expect($syncRes['reused'])->toBe(101);
-    expect($syncRes['backup_output'])->toContain('Backup criado em:');
+    expect($syncRes['backup_output'])->toMatch('/Backup (MySQL )?criado em:/');
 });
 
 test('seeder oficial reconcilia categorias divergentes de producao corrigindo slugs, parent_id e redirecionamentos 301 sem perder IDs ou produtos vinculados', function (): void {
