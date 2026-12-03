@@ -241,7 +241,8 @@ function loadScripts() {
     ad_personalization: isFullGranted ? "granted" : "denied",
   });
 
-  if (activeGa4Id && !document.getElementById("mf-ga4")) {
+  // Com GTM ativo, o GA4 é carregado pela tag Google do próprio container: carregar gtag.js aqui duplicaria page_view.
+  if (activeGa4Id && !activeGtmId && !document.getElementById("mf-ga4")) {
     const script = document.createElement("script");
     script.id = "mf-ga4";
     script.async = true;
@@ -458,7 +459,11 @@ export function trackEvent(
   loadScripts();
 
   if (typeof window !== "undefined") {
-    if ((activeGa4Id || activeGtmId) && window.gtag) {
+    // page_view com GTM: a tag Google do container já envia (carga e mudanças de histórico).
+    const skipGooglePageView = event === "page_view" && Boolean(activeGtmId);
+    if (skipGooglePageView) {
+      // nada: evita page_view duplicado no GA4
+    } else if ((activeGa4Id || activeGtmId) && window.gtag) {
       window.gtag("event", event, sanitized);
     } else if (activeGtmId && window.dataLayer) {
       window.dataLayer.push({ ...sanitized, event });
