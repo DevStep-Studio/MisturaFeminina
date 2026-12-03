@@ -13,6 +13,7 @@ import {
   createMemo,
   createResource,
   createSignal,
+  onCleanup,
 } from "solid-js";
 import { AdminAssistedOrderBuilder } from "../../../features/admin/AdminAssistedOrderBuilder";
 import { AdminLayout } from "../../../features/admin/AdminLayout";
@@ -183,6 +184,15 @@ function AdminOrdersPage() {
   const [opFilter, setOpFilter] = createSignal("");
   const [assistedOpen, setAssistedOpen] = createSignal(false);
   const [searchTerm, setSearchTerm] = createSignal("");
+  // Busca com atraso: evita refazer a consulta a cada tecla (antes o Suspense remontava a tela e o campo perdia o foco).
+  const [debouncedSearch, setDebouncedSearch] = createSignal("");
+  let searchTimer: ReturnType<typeof setTimeout> | undefined;
+  createEffect(() => {
+    const term = searchTerm().trim();
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => setDebouncedSearch(term), 300);
+  });
+  onCleanup(() => clearTimeout(searchTimer));
   const [testOnly, setTestOnly] = createSignal(false);
   const [selectedId, setSelectedId] = createSignal<number | null>(null);
   const [newStatus, setNewStatus] = createSignal("preparing");
@@ -235,7 +245,7 @@ function AdminOrdersPage() {
     () => ({
       status: statusFilter(),
       filter: opFilter(),
-      search: searchTerm(),
+      search: debouncedSearch(),
       testOnly: testOnly(),
     }),
     async (f) => {
@@ -252,7 +262,7 @@ function AdminOrdersPage() {
   );
 
   createEffect(() => {
-    const list = orders();
+    const list = orders.latest;
     if (list && list.length > 0 && selectedId() === null) {
       setSelectedId(list[0].id);
     }
@@ -586,7 +596,7 @@ function AdminOrdersPage() {
               </thead>
               <tbody class="divide-y divide-zinc-100">
                 <For
-                  each={orders() ?? []}
+                  each={orders.latest ?? []}
                   fallback={
                     <tr>
                       <td
