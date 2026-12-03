@@ -41,7 +41,10 @@ import {
 } from "../monitoring/analytics";
 import { session } from "../security/session";
 import { CardPaymentFields } from "../features/storefront/CardPaymentFields";
-import { PlupagCardFields, type PlupagCardData } from "../features/storefront/PlupagCardFields";
+import {
+  PlupagCardFields,
+  type PlupagCardData,
+} from "../features/storefront/PlupagCardFields";
 import type { TokenizedCard } from "../features/storefront/mercado-pago";
 
 export const Route = createFileRoute("/checkout")({
@@ -85,6 +88,8 @@ function CheckoutPage() {
   const [city, setCity] = createSignal("");
   const [stateUf, setStateUf] = createSignal("");
   const [notes, setNotes] = createSignal("");
+  // Opcional, desmarcado por padrão; comprar não implica aceite.
+  const [marketingOptIn, setMarketingOptIn] = createSignal(false);
   const [savedAddresses, setSavedAddresses] = createSignal<SavedAddress[]>([]);
 
   const [method, setMethod] = createSignal<"pix" | "credit_card" | "boleto">(
@@ -131,10 +136,8 @@ function CheckoutPage() {
   const [error, setError] = createSignal<string | null>(null);
   const [cardReady, setCardReady] = createSignal(false);
   const [checkoutUncertain, setCheckoutUncertain] = createSignal(false);
-  const usesCardForm = () =>
-    isMercadoPago() && method() === "credit_card";
-  const usesPlupagCard = () =>
-    isPlupag() && method() === "credit_card";
+  const usesCardForm = () => isMercadoPago() && method() === "credit_card";
+  const usesPlupagCard = () => isPlupag() && method() === "credit_card";
   const [assistedToken, setAssistedToken] = createSignal<string | null>(null);
   const [idempotencyKey] = createSignal(
     typeof crypto !== "undefined" && crypto.randomUUID
@@ -326,6 +329,7 @@ function CheckoutPage() {
           defer_payment: false,
           payment_data: usesPlupagCard() ? plupagCardData() : paymentData,
           notes_customer: notes().trim() || undefined,
+          marketing_opt_in: marketingOptIn(),
           assisted_order_token: assistedToken() || undefined,
         },
       });
@@ -701,7 +705,8 @@ function CheckoutPage() {
                     </h2>
                     <Show when={hasMultipleProviders()}>
                       <p class="mt-1 text-xs text-zinc-500">
-                        Escolha a instituição de sua preferência para processar o pagamento com segurança:
+                        Escolha a instituição de sua preferência para processar
+                        o pagamento com segurança:
                       </p>
                     </Show>
                   </div>
@@ -947,6 +952,30 @@ function CheckoutPage() {
                     placeholder="Instruções de entrega ou recado para nossa equipe..."
                     class="mt-1 w-full rounded-lg border border-zinc-300 p-3 text-sm"
                   />
+                </section>
+
+                <section class="rounded-xl border border-zinc-200 bg-white p-5">
+                  <label
+                    for="co-marketing-opt-in"
+                    class="flex cursor-pointer items-start gap-2.5 text-sm text-zinc-700"
+                  >
+                    <input
+                      id="co-marketing-opt-in"
+                      type="checkbox"
+                      checked={marketingOptIn()}
+                      onChange={(e) =>
+                        setMarketingOptIn(e.currentTarget.checked)
+                      }
+                      class="mt-0.5 size-4 rounded border-zinc-300 accent-[#93509e]"
+                    />
+                    <span>
+                      Quero receber novidades e promoções
+                      <span class="block text-xs text-zinc-500">
+                        Opcional. Não é necessário para comprar e você pode se
+                        descadastrar quando quiser.
+                      </span>
+                    </span>
+                  </label>
                 </section>
               </div>
 

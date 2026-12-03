@@ -35,7 +35,7 @@ class SeoController extends Controller
     {
         $content = Cache::remember(self::SITEMAP_CACHE_KEY, 600, function (): string {
             $base = rtrim((string) config('app.frontend_url', config('app.url')), '/');
-            $latestProductAt = Product::query()->where('is_active', true)->max('updated_at');
+            $latestProductAt = Product::query()->where('is_active', true)->where('is_test', false)->max('updated_at');
             $latestCategoryAt = Category::query()->where('is_active', true)->max('updated_at');
             $rootLastMod = collect([$latestProductAt, $latestCategoryAt])
                 ->filter()
@@ -98,7 +98,7 @@ class SeoController extends Controller
                     ];
                 });
 
-            Product::query()->where('is_active', true)->get(['slug', 'updated_at'])->each(function (Product $p) use (&$urls, $base): void {
+            Product::query()->where('is_active', true)->where('is_test', false)->get(['slug', 'updated_at'])->each(function (Product $p) use (&$urls, $base): void {
                 $urls[] = [
                     'loc' => $base.'/produto/'.$p->slug,
                     'lastmod' => $p->updated_at?->toAtomString(),

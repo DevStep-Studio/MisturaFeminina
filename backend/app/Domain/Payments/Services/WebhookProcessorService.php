@@ -98,6 +98,10 @@ class WebhookProcessorService
         if (is_array($transitionResult) && ($transitionResult['status'] ?? null) === OrderStatus::Paid && ($transitionResult['order'] ?? null) instanceof Order) {
             /** @var Order $paidOrder */
             $paidOrder = $transitionResult['order'];
+            // Pedidos de teste (produto is_test) não alimentam analytics/ads.
+            if ($paidOrder->containsTestProduct()) {
+                return;
+            }
             try {
                 ($this->analytics ?? app(GoogleAnalyticsService::class))->recordOrderPurchase($paidOrder);
             } catch (\Throwable) {

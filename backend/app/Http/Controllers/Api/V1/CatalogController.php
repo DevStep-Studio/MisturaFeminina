@@ -101,6 +101,7 @@ class CatalogController extends Controller
 
         $query = Product::query()
             ->where('is_active', true)
+            ->where('is_test', false)
             ->whereHas('categories', fn (Builder $q) => $q->whereIn('categories.id', $categoryIds));
 
         $result = $this->applyProductFiltersAndPaginate($request, $query, $category);
@@ -165,7 +166,7 @@ class CatalogController extends Controller
             abort(404, 'Marca não encontrada.');
         }
 
-        $query = Product::query()->where('is_active', true)->where('brand_id', $brand->id);
+        $query = Product::query()->where('is_active', true)->where('is_test', false)->where('brand_id', $brand->id);
         $result = $this->applyProductFiltersAndPaginate($request, $query);
 
         return response()->json([
@@ -180,7 +181,7 @@ class CatalogController extends Controller
 
     public function products(Request $request): JsonResponse
     {
-        $query = Product::query()->where('is_active', true);
+        $query = Product::query()->where('is_active', true)->where('is_test', false);
 
         $collection = (string) $request->query('collection', '');
         if ($collection === 'ofertas' || $collection === 'promocoes') {
@@ -224,7 +225,7 @@ class CatalogController extends Controller
         $rawQ = trim((string) $request->query('q', ''));
         $autocomplete = $request->boolean('autocomplete');
 
-        $query = Product::query()->where('is_active', true);
+        $query = Product::query()->where('is_active', true)->where('is_test', false);
 
         if ($rawQ !== '') {
             $expandedTerms = $this->reports->expandQueryWithSynonyms($rawQ);
@@ -381,6 +382,7 @@ class CatalogController extends Controller
         $categoryIds = $product->categories->pluck('id')->all();
         $related = Product::query()
             ->where('is_active', true)
+            ->where('is_test', false)
             ->where('id', '!=', $product->id)
             ->when(count($categoryIds) > 0, fn ($q) => $q->whereHas('categories', fn ($cq) => $cq->whereIn('categories.id', $categoryIds)))
             ->with(['brand:id,name,slug', 'images', 'variants' => fn ($q) => $q->where('is_active', true)->whereNull('archived_at')])
@@ -951,7 +953,7 @@ class CatalogController extends Controller
         $pricingService = app(WholesalePricingService::class);
         $rules = $pricingService->resolveActiveRules($request->user());
 
-        $query = Product::query()->where('is_active', true);
+        $query = Product::query()->where('is_active', true)->where('is_test', false);
 
         // If rules have explicit inclusions, filter by them
         $hasGeneralRule = $rules->contains(fn ($r) => $r->ruleProducts->where('is_excluded', false)->isEmpty());

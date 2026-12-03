@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1\Admin;
 use App\Domain\Admin\Services\TodayWorkService;
 use App\Domain\Catalog\Services\InventoryService;
 use App\Domain\Marketing\Services\GoogleAnalyticsService;
+use App\Domain\Orders\Services\OrderAdminInsightsService;
 use App\Domain\Orders\Services\OrderAfterSalesService;
 use App\Domain\Orders\Services\OrderCostService;
 use App\Domain\Orders\Services\OrderEmailService;
@@ -39,6 +40,7 @@ class AdminOrderController extends Controller
         private readonly OrderAfterSalesService $afterSales,
         private readonly OrderCostService $orderCost,
         private readonly ProfitAndCostAnalyticsService $profitAnalytics,
+        private readonly OrderAdminInsightsService $insights,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -54,7 +56,12 @@ class AdminOrderController extends Controller
 
         $query->with(['latestPayment', 'shipment'])
             ->withCount(['occurrences as open_occurrences_count' => fn ($oq) => $oq->whereNotIn('status', ['resolved', 'closed'])])
+            ->withExists(['items as contains_test_product' => fn ($iq) => $iq->whereHas('product', fn ($pq) => $pq->withTrashed()->where('is_test', true))])
             ->latest('id');
+
+        if ($request->boolean('has_test_product')) {
+            $query->whereHas('items.product', fn ($pq) => $pq->withTrashed()->where('is_test', true));
+        }
 
         if ($request->filled('status')) {
             $query->where('status', (string) $request->query('status'));
@@ -63,11 +70,20 @@ class AdminOrderController extends Controller
             $query->whereHas('items', fn ($iq) => $iq->whereNotNull('wholesale_rule_id'));
         }
         if ($request->filled('search')) {
-            $term = '%'.trim((string) $request->query('search')).'%';
-            $query->where(function ($q) use ($term): void {
+            $raw = trim((string) $request->query('search'));
+            $term = '%'.$raw.'%';
+            $digits = preg_replace('/\D+/', '', $raw) ?? '';
+            $query->where(function ($q) use ($term, $raw, $digits): void {
                 $q->where('order_number', 'like', $term)
                     ->orWhere('customer_name', 'like', $term)
-                    ->orWhere('customer_email', 'like', $term);
+                    ->orWhere('customer_email', 'like', $term)
+                    ->orWhereHas('items', fn ($iq) => $iq->where('product_name_snapshot', 'like', $term)->orWhere('sku_snapshot', 'like', $term));
+                if (ctype_digit($raw)) {
+                    $q->orWhere('id', (int) $raw);
+                }
+                if (strlen($digits) >= 4) {
+                    $q->orWhereRaw("REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(customer_phone, ' ', ''), '-', ''), '(', ''), ')', ''), '+', '') LIKE ?", ['%'.$digits.'%']);
+                }
             });
         }
 
@@ -104,6 +120,10 @@ class AdminOrderController extends Controller
         if ($canViewCostProfit) {
             $payload['financial_summary'] = $orderSummary['financial_summary'];
         }
+        $payload['contains_test_product'] = $order->containsTestProduct();
+        $payload['cancellation_state'] = $this->insights->cancellationStates($order);
+        $payload['marketing_preference'] = $this->insights->marketingPreference($order);
+        $payload['whatsapp_phone'] = OrderAdminInsightsService::normalizeWhatsappPhone($order->customer_phone);
 
         return response()->json(['data' => $payload]);
     }

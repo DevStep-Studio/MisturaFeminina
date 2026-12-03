@@ -82,6 +82,7 @@ class GoogleMerchantFeedService
 
         $products = Product::query()
             ->where('is_active', true)
+            ->where('is_test', false)
             ->with([
                 'brand:id,name,slug',
                 'categories:id,parent_id,name,slug',

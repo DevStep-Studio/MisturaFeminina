@@ -41,7 +41,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'product_type', 'has_variants', 'variation_attributes', 'cost_cents', 'price_cents', 'promo_price_cents',
     'promo_starts_at', 'promo_ends_at', 'unit_label', 'unit_quantity', 'power_watts',
     'weight_grams', 'width_cm', 'height_cm', 'length_cm', 'video_url',
-    'tags', 'is_active', 'is_featured', 'is_new_arrival', 'is_best_seller',
+    'tags', 'is_active', 'is_test', 'is_featured', 'is_new_arrival', 'is_best_seller',
     'wholesale_enabled', 'wholesale_group_variants', 'wholesale_tiers', 'sales_count',
     'seo_title', 'seo_description',
 ])]
@@ -163,6 +163,7 @@ class Product extends Model
             'length_cm' => 'integer',
             'tags' => 'array',
             'is_active' => 'boolean',
+            'is_test' => 'boolean',
             'is_featured' => 'boolean',
             'is_new_arrival' => 'boolean',
             'is_best_seller' => 'boolean',

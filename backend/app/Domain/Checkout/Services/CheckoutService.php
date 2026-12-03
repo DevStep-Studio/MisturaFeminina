@@ -19,6 +19,8 @@ use App\Models\Cart;
 use App\Models\CartItem;
 use App\Models\Coupon;
 use App\Models\CouponRedemption;
+use App\Models\CustomerProfile;
+use App\Models\NewsletterSubscription;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderStatusHistory;
@@ -155,7 +157,14 @@ class CheckoutService
                 'status' => OrderStatus::PendingPayment,
                 'notes_customer' => $input['notes_customer'] ?? null,
                 'stock_reserved_until' => now()->addMinutes(15),
+                // Consentimento opcional e explícito; comprar nunca implica aceite.
+                'marketing_opt_in' => filter_var($input['marketing_opt_in'] ?? false, FILTER_VALIDATE_BOOLEAN),
+                'marketing_opt_in_at' => filter_var($input['marketing_opt_in'] ?? false, FILTER_VALIDATE_BOOLEAN) ? now() : null,
             ]);
+
+            if ($order->marketing_opt_in) {
+                $this->recordMarketingOptIn($order, $user);
+            }
 
             $lineTotals = array_map(static fn (array $line): int => max(0, (int) $line['line_total_cents']), $summary['items']);
             $discountAllocations = $this->orderCost->allocateOrderDiscounts($lineTotals, $discountCents);
@@ -301,5 +310,38 @@ class CheckoutService
         }
 
         return $payment->fresh();
+    }
+
+    /**
+     * Registra o aceite explícito do checkout nos mecanismos existentes, que já têm descadastro:
+     * newsletter (token de unsubscribe) e, se logado, preferência do perfil (Minha conta).
+     */
+    private function recordMarketingOptIn(Order $order, ?User $user): void
+    {
+        $email = strtolower(trim((string) $order->customer_email));
+        $sub = NewsletterSubscription::query()->where('email', $email)->first();
+        if ($sub) {
+            $sub->update([
+                'consented_at' => now(),
+                'confirmed_at' => $sub->confirmed_at ?? now(),
+                'unsubscribed_at' => null,
+            ]);
+        } else {
+            NewsletterSubscription::query()->create([
+                'email' => $email,
+                'name' => $order->customer_name,
+                'consent_ip' => request()?->ip(),
+                'consented_at' => now(),
+                'confirmed_at' => now(),
+                'unsubscribe_token' => Str::random(40),
+            ]);
+        }
+
+        if ($user) {
+            CustomerProfile::query()->updateOrCreate(
+                ['user_id' => $user->id],
+                ['newsletter_opt_in' => true, 'newsletter_opt_in_at' => now()],
+            );
+        }
     }
 }

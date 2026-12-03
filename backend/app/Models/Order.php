@@ -44,10 +44,16 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'notes_customer', 'notes_internal', 'shipping_deadline_at',
     'stock_reserved_until', 'paid_at', 'cancelled_at', 'checkout_cart_id',
     'checkout_fingerprint', 'payment_provider', 'payment_environment',
-    'payment_method', 'assisted_order_id',
+    'payment_method', 'assisted_order_id', 'marketing_opt_in', 'marketing_opt_in_at',
 ])]
 class Order extends Model
 {
+    /** Pedido contém ao menos um produto interno de teste (products.is_test). */
+    public function containsTestProduct(): bool
+    {
+        return $this->items()->whereHas('product', fn ($pq) => $pq->withTrashed()->where('is_test', true))->exists();
+    }
+
     /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
@@ -128,6 +134,8 @@ class Order extends Model
             'assisted_order_id' => 'integer',
             'checkout_cart_id' => 'integer',
             'is_guest' => 'boolean',
+            'marketing_opt_in' => 'boolean',
+            'marketing_opt_in_at' => 'datetime',
             'shipping_address_snapshot' => 'array',
             'shipping_service_snapshot' => 'array',
             'subtotal_cents' => 'integer',

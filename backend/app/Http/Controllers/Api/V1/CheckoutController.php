@@ -112,6 +112,7 @@ class CheckoutController extends Controller
             'payment_data.card_cvv' => ['nullable', 'string', 'max:4'],
             'payment_data.brand' => ['nullable', 'string', 'max:30'],
             'notes_customer' => ['nullable', 'string', 'max:500'],
+            'marketing_opt_in' => ['sometimes', 'boolean'],
             'assisted_order_token' => ['nullable', 'string', 'max:80'],
         ]);
 
@@ -327,6 +328,7 @@ class CheckoutController extends Controller
             'id' => $order->id,
             'order_number' => $order->order_number,
             'public_token' => $order->public_token,
+            'is_test' => $order->containsTestProduct(),
             'status' => $order->status->value, 'payment_provider' => $order->payment_provider, 'payment_environment' => $order->payment_environment, 'payment_method' => $order->payment_method,
             'customer_first_name' => Str::before(trim($order->customer_name), ' ') ?: 'Cliente',
             'subtotal_cents' => $order->subtotal_cents,

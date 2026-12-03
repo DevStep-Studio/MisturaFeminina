@@ -68,6 +68,7 @@ class StorefrontController extends Controller
                 $catIds = $this->categoryHierarchy->getDescendantIds((int) $node['id'], activeOnly: true);
                 $featured = Product::query()
                     ->where('is_active', true)
+                    ->where('is_test', false)
                     ->whereHas('categories', fn ($q) => $q->whereIn('categories.id', $catIds))
                     ->with(['brand:id,name,slug', 'images', 'variants' => fn ($q) => $q->where('is_active', true)->whereNull('archived_at')])
                     ->orderByRaw("CASE WHEN sku LIKE 'JK-%' THEN 0 ELSE 1 END ASC")
@@ -85,6 +86,7 @@ class StorefrontController extends Controller
 
         $promoProducts = Product::query()
             ->where('is_active', true)
+            ->where('is_test', false)
             ->whereNotNull('promo_price_cents')
             ->whereColumn('promo_price_cents', '<', 'price_cents')
             ->with(['brand:id,name,slug', 'images', 'variants' => fn ($q) => $q->where('is_active', true)->whereNull('archived_at')])
@@ -98,6 +100,7 @@ class StorefrontController extends Controller
 
         $recommendedProducts = Product::query()
             ->where('is_active', true)
+            ->where('is_test', false)
             ->whereHas('variants', fn ($vq) => $vq->where('is_active', true)->whereNull('archived_at')->whereRaw('(stock_qty - reserved_qty) > 0'))
             ->with(['brand:id,name,slug', 'images', 'variants' => fn ($q) => $q->where('is_active', true)->whereNull('archived_at')])
             ->orderByRaw("CASE WHEN sku LIKE 'JK-%' THEN 0 ELSE 1 END ASC")
@@ -211,6 +214,7 @@ class StorefrontController extends Controller
                         $skus = array_values(array_filter(array_map('strval', $cfg['product_skus'])));
                         $bySku = Product::query()
                             ->where('is_active', true)
+                            ->where('is_test', false)
                             ->whereIn('sku', $skus)
                             ->with(['brand:id,name,slug', 'images', 'variants' => fn ($q) => $q->where('is_active', true)->whereNull('archived_at')->with('attributeValues.attribute')])
                             ->get()
@@ -224,6 +228,7 @@ class StorefrontController extends Controller
                     if ($products->count() < 4) {
                         $query = Product::query()
                             ->where('is_active', true)
+                            ->where('is_test', false)
                             ->with(['brand:id,name,slug', 'images', 'variants' => fn ($q) => $q->where('is_active', true)->whereNull('archived_at')->with('attributeValues.attribute')]);
 
                         // Exclui produtos já carregados via SKU para não duplicar

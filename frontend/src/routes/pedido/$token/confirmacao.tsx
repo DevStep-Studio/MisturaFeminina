@@ -47,6 +47,7 @@ interface PublicOrderPayload {
     payment_method: "pix" | "credit_card" | "boleto";
     order_number: string;
     public_token: string;
+    is_test?: boolean;
     status: string;
     customer_first_name: string;
     subtotal_cents: number;
@@ -116,6 +117,8 @@ function OrderConfirmationPage() {
   createEffect(() => {
     const o = data()?.order;
     if (!o || data()?.payment?.status !== "approved") return;
+    // Pedido de teste interno não gera evento de compra em analytics/ads.
+    if (o.is_test) return;
     trackPurchase({
       transaction_id: o.order_number,
       value: o.total_cents / 100,
@@ -574,7 +577,9 @@ function OrderConfirmationPage() {
                         onClick={() => void handleCancelPublicOrder()}
                         class="rounded-lg border border-red-300 bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100 disabled:opacity-50"
                       >
-                        {actionBusy() ? "Cancelando..." : "Cancelar este pedido"}
+                        {actionBusy()
+                          ? "Cancelando..."
+                          : "Cancelar este pedido"}
                       </button>
                     </Show>
                   </div>

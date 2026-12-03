@@ -206,7 +206,7 @@ class MarketingBaselineInitializer
         }
 
         $frontBase = rtrim((string) config('app.frontend_url', 'https://misturafeminina.com.br'), '/');
-        $products = Product::query()->where('is_active', true)->take(25)->get();
+        $products = Product::query()->where('is_active', true)->where('is_test', false)->take(25)->get();
 
         $issuesCount = 0;
         $healthyCount = 0;

@@ -58,7 +58,7 @@ class SeoAuditService
 
     public function runAudit(?User $actor = null): SeoAudit
     {
-        $products = Product::query()->where('is_active', true)->with('categories', 'brand')->get();
+        $products = Product::query()->where('is_active', true)->where('is_test', false)->with('categories', 'brand')->get();
         $categories = Category::query()->where('is_active', true)->get();
         $pages = ContentPage::query()->where('is_published', true)->get();
 

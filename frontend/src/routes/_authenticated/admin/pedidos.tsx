@@ -17,6 +17,10 @@ import {
 import { AdminAssistedOrderBuilder } from "../../../features/admin/AdminAssistedOrderBuilder";
 import { AdminLayout } from "../../../features/admin/AdminLayout";
 import { AdminOrderAiAssistantPanel } from "../../../features/admin/ai/AdminOrderAiAssistantPanel";
+import {
+  OrderCustomerPanel,
+  type MarketingPreference,
+} from "../../../features/admin/orders/OrderCustomerPanel";
 import { OrderPrintModal } from "../../../features/admin/orders/OrderPrintModal";
 import {
   AdminOrderTimelineAndAfterSales,
@@ -32,6 +36,7 @@ import { ApiError, api } from "../../../lib/api";
 import {
   assetUrl,
   formatCents,
+  formatDate,
   orderStatusLabel,
   paymentStatusLabel,
 } from "../../../lib/format";
@@ -64,6 +69,8 @@ interface AdminOrderRow {
   order_number: string;
   customer_name: string;
   customer_email: string;
+  customer_phone?: string | null;
+  contains_test_product?: boolean;
   total_cents: number;
   status: string;
   has_issue?: boolean;
@@ -80,6 +87,10 @@ interface OrderDetailPayload {
   customer_name: string;
   customer_email: string;
   customer_phone: string;
+  created_at?: string;
+  contains_test_product?: boolean;
+  cancellation_state?: { states: string[]; labels: string[] };
+  marketing_preference?: MarketingPreference | null;
   status: string;
   has_issue?: boolean;
   issue_reason?: string | null;
@@ -172,6 +183,7 @@ function AdminOrdersPage() {
   const [opFilter, setOpFilter] = createSignal("");
   const [assistedOpen, setAssistedOpen] = createSignal(false);
   const [searchTerm, setSearchTerm] = createSignal("");
+  const [testOnly, setTestOnly] = createSignal(false);
   const [selectedId, setSelectedId] = createSignal<number | null>(null);
   const [newStatus, setNewStatus] = createSignal("preparing");
   const [statusNote, setStatusNote] = createSignal("");
@@ -224,12 +236,14 @@ function AdminOrdersPage() {
       status: statusFilter(),
       filter: opFilter(),
       search: searchTerm(),
+      testOnly: testOnly(),
     }),
     async (f) => {
       const qs = new URLSearchParams();
       if (f.status) qs.set("status", f.status);
       if (f.filter) qs.set("filter", f.filter);
       if (f.search) qs.set("search", f.search);
+      if (f.testOnly) qs.set("has_test_product", "1");
       const res = await api<{ data: AdminOrderRow[] }>(
         `/admin/orders?${qs.toString()}`,
       );
@@ -479,9 +493,7 @@ function AdminOrdersPage() {
           <button
             type="button"
             onClick={() =>
-              setOpFilter((prev) =>
-                prev === "ship_today" ? "" : "ship_today",
-              )
+              setOpFilter((prev) => (prev === "ship_today" ? "" : "ship_today"))
             }
             class={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-all ${
               opFilter() === "ship_today"
@@ -518,6 +530,18 @@ function AdminOrdersPage() {
           >
             <span>Atacado</span>
           </button>
+          <button
+            type="button"
+            aria-pressed={testOnly()}
+            onClick={() => setTestOnly((v) => !v)}
+            class={`inline-flex shrink-0 items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-all ${
+              testOnly()
+                ? "bg-amber-600 text-white shadow-xs"
+                : "bg-amber-50 text-amber-800 hover:bg-amber-100"
+            }`}
+          >
+            <span>Contém produto de teste</span>
+          </button>
         </div>
 
         <Show when={assistedOpen()}>
@@ -531,7 +555,7 @@ function AdminOrdersPage() {
           <Search class="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-zinc-400" />
           <input
             type="search"
-            placeholder="Buscar por número do pedido, nome do cliente ou e-mail..."
+            placeholder="Buscar por nº/ID do pedido, produto, nome, telefone ou e-mail..."
             value={searchTerm()}
             onInput={(e) => setSearchTerm(e.currentTarget.value)}
             class="h-10 w-full rounded-xl border border-zinc-200 bg-white pl-10 pr-4 text-sm placeholder-zinc-400 shadow-2xs focus:border-[#93509e] focus:outline-none focus:ring-2 focus:ring-[#93509e]/20"
@@ -565,7 +589,10 @@ function AdminOrdersPage() {
                   each={orders() ?? []}
                   fallback={
                     <tr>
-                      <td colspan="4" class="p-8 text-center text-sm text-zinc-500">
+                      <td
+                        colspan="4"
+                        class="p-8 text-center text-sm text-zinc-500"
+                      >
                         Nenhum pedido encontrado para os filtros selecionados.
                       </td>
                     </tr>
@@ -593,6 +620,11 @@ function AdminOrdersPage() {
                               Problema ({ord.open_occurrences_count ?? 1})
                             </span>
                           </Show>
+                          <Show when={ord.contains_test_product}>
+                            <span class="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                              Pedido de teste
+                            </span>
+                          </Show>
                           <Show when={ord.assisted_order_id}>
                             <span class="rounded bg-[#F3E2F6] px-1.5 py-0.5 text-[10px] font-bold text-[#93509e]">
                               Assistido
@@ -605,13 +637,26 @@ function AdminOrdersPage() {
                           {ord.customer_name}
                         </p>
                         <p class="text-xs text-zinc-500">
+                          {ord.customer_phone || "Não informado"}
+                        </p>
+                        <p class="text-xs text-zinc-500 break-all">
                           {ord.customer_email}
+                        </p>
+                        <p class="text-[11px] text-zinc-400">
+                          {formatDate(ord.created_at)}
                         </p>
                       </td>
                       <td class="p-3">
                         <span class="rounded bg-zinc-100 px-2 py-0.5 text-xs font-semibold">
                           {orderStatusLabel(ord.status)}
                         </span>
+                        <Show when={ord.latest_payment}>
+                          {(pay) => (
+                            <p class="mt-1 text-[11px] text-zinc-500">
+                              Pagto: {paymentStatusLabel(pay().status)}
+                            </p>
+                          )}
+                        </Show>
                       </td>
                       <td class="p-3 text-right font-bold">
                         {formatCents(ord.total_cents)}
@@ -638,12 +683,16 @@ function AdminOrdersPage() {
               <div class="space-y-5 text-sm">
                 <div class="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between border-b border-zinc-200 pb-3">
                   <div>
-                    <h2 class="text-lg font-bold text-zinc-900">
+                    <h2 class="flex flex-wrap items-center gap-2 text-lg font-bold text-zinc-900">
                       {d().order_number}
+                      <Show when={d().contains_test_product}>
+                        <span class="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+                          Pedido de teste
+                        </span>
+                      </Show>
                     </h2>
                     <p class="text-xs text-zinc-500">
-                      {d().customer_name} · {d().customer_email} ·{" "}
-                      {d().customer_phone}
+                      {orderStatusLabel(d().status)}
                     </p>
                   </div>
                   <div class="flex flex-wrap items-center gap-1.5">
@@ -680,17 +729,16 @@ function AdminOrdersPage() {
                   </div>
                 </div>
 
-                <div class="rounded-lg bg-zinc-50 p-3 text-xs">
-                  <p class="font-bold text-zinc-800">Endereço de entrega</p>
-                  <p class="mt-0.5 text-zinc-600">
-                    {d().shipping_address_snapshot?.street},{" "}
-                    {d().shipping_address_snapshot?.number} ·{" "}
-                    {d().shipping_address_snapshot?.neighborhood} ·{" "}
-                    {d().shipping_address_snapshot?.city}/
-                    {d().shipping_address_snapshot?.state} · CEP{" "}
-                    {d().shipping_address_snapshot?.cep}
-                  </p>
-                </div>
+                <OrderCustomerPanel
+                  name={d().customer_name}
+                  phone={d().customer_phone}
+                  email={d().customer_email}
+                  createdAt={d().created_at}
+                  address={d().shipping_address_snapshot}
+                  isTest={d().contains_test_product}
+                  cancellationStates={d().cancellation_state?.states ?? []}
+                  marketing={d().marketing_preference ?? null}
+                />
 
                 <Show when={canViewProfit() && d().financial_summary}>
                   {(summary) => (
@@ -715,13 +763,17 @@ function AdminOrdersPage() {
                       </div>
                       <dl class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                         <div>
-                          <dt class="text-[11px] text-zinc-500">Receita produtos</dt>
+                          <dt class="text-[11px] text-zinc-500">
+                            Receita produtos
+                          </dt>
                           <dd class="font-semibold text-zinc-900">
                             {formatCents(summary().products_revenue_cents)}
                           </dd>
                         </div>
                         <div>
-                          <dt class="text-[11px] text-zinc-500">CMV histórico</dt>
+                          <dt class="text-[11px] text-zinc-500">
+                            CMV histórico
+                          </dt>
                           <dd class="font-semibold text-zinc-900">
                             {formatCents(summary().cmv_cents)}
                           </dd>
@@ -739,7 +791,9 @@ function AdminOrdersPage() {
                           </dd>
                         </div>
                         <div>
-                          <dt class="text-[11px] text-zinc-500">Margem bruta</dt>
+                          <dt class="text-[11px] text-zinc-500">
+                            Margem bruta
+                          </dt>
                           <dd class="font-semibold text-zinc-900">
                             {formatMarginPercentage(summary().gross_margin_pct)}
                           </dd>
@@ -767,7 +821,8 @@ function AdminOrdersPage() {
                                 <span class="font-medium text-zinc-900">
                                   {item.quantity}x {item.product_name_snapshot}
                                   <Show when={item.variant_name_snapshot}>
-                                    {" "}({item.variant_name_snapshot})
+                                    {" "}
+                                    ({item.variant_name_snapshot})
                                   </Show>
                                 </span>
                                 <span class="ml-1.5 font-mono text-[10px] text-zinc-500">
@@ -826,7 +881,11 @@ function AdminOrdersPage() {
                                       item.gross_profit_cents ?? 0,
                                     )}
                                   </strong>{" "}
-                                  ({formatMarginPercentage(item.gross_margin_pct)})
+                                  (
+                                  {formatMarginPercentage(
+                                    item.gross_margin_pct,
+                                  )}
+                                  )
                                   <Show when={item.cost_backfilled_at}>
                                     <span class="ml-1 text-zinc-500">
                                       · preenchido manualmente
@@ -835,9 +894,7 @@ function AdminOrdersPage() {
                                 </span>
                               </Show>
 
-                              <Show
-                                when={!item.has_cost && canBackfillCost()}
-                              >
+                              <Show when={!item.has_cost && canBackfillCost()}>
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -1223,9 +1280,7 @@ function OrderItemThumb(props: {
   });
 
   const boxCls = () =>
-    props.size === "sm"
-      ? "h-8 w-8 rounded-md"
-      : "h-11 w-11 rounded-lg";
+    props.size === "sm" ? "h-8 w-8 rounded-md" : "h-11 w-11 rounded-lg";
 
   return (
     <Show
