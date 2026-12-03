@@ -226,9 +226,13 @@ class CatalogCsvService
         $preview = [];
         $rows = [];
         $seenVariantSkus = [];
-        $seenAutoNames = [];
+        $seenAutoSimpleNames = [];
+        $seenProductVariantSignatures = [];
+        $batchProductSkuByNormName = [];
         $created = 0;
         $updated = 0;
+        $variantsCreated = 0;
+        $variantsUpdated = 0;
         $anyCostProvided = false;
         $globalRowNum = 1;
 
@@ -244,7 +248,15 @@ class CatalogCsvService
             $costColumnBrl = $this->findHeaderKey($headers, ['custo_unitario', 'custo unitario (r$)', 'custo unitario', 'cost_brl', 'custo', 'cost']);
             $nameCol = $this->findHeaderKey($headers, ['name', 'nome', 'produto', 'nome_produto', 'nome do produto']);
             $catCol = $this->findHeaderKey($headers, ['categories', 'categoria', 'category', 'categorias']);
+            $brandCol = $this->findHeaderKey($headers, ['brand', 'marca']);
             $skuCol = $this->findHeaderKey($headers, ['sku', 'codigo', 'cod', 'referencia']);
+            $variantSkuCol = $this->findHeaderKey($headers, ['variant_sku', 'sku_variacao', 'sku variacao', 'codigo_variacao', 'cod_variacao', 'sku_variante']);
+            $variantNameCol = $this->findHeaderKey($headers, ['variant_name', 'variacao', 'variante', 'nome_variacao', 'nome variacao', 'opcao']);
+            $colorCol = $this->findHeaderKey($headers, ['cor', 'color', 'tonalidade', 'shade']);
+            $sizeCol = $this->findHeaderKey($headers, ['tamanho', 'size', 'medida', 'volume']);
+            $stockCol = $this->findHeaderKey($headers, ['stock_qty', 'estoque', 'quantidade', 'qtd', 'saldo']);
+            $weightCol = $this->findHeaderKey($headers, ['weight_grams', 'peso_g', 'peso (g)', 'peso_gramas', 'peso', 'peso_kg', 'peso (kg)']);
+            $activeCol = $this->findHeaderKey($headers, ['is_active', 'ativo', 'status']);
             $gtinCol = $this->findHeaderKey($headers, ['gtin', 'ean', 'codigo_barras', 'codigo de barras', 'barcode']);
             $reasonCol = $this->findHeaderKey($headers, ['motivo', 'observacao', 'obs', 'pendencia']);
             $priceHeaderPresent = $this->findHeaderKey($headers, ['price_cents', 'preco_venda', 'preco de venda', 'preco', 'valor', 'price_brl', 'price']) !== null;
@@ -264,12 +276,21 @@ class CatalogCsvService
 
                 $rawName = $nameCol !== null ? ($assoc[$nameCol] ?? '') : ($assoc['name'] ?? '');
                 $rawSku = $skuCol !== null ? ($assoc[$skuCol] ?? '') : ($assoc['sku'] ?? '');
+                $rawBrand = $brandCol !== null ? ($assoc[$brandCol] ?? '') : (($assoc['brand'] ?? '') ?: ($assoc['marca'] ?? ''));
+                $rawVariantSku = $variantSkuCol !== null ? ($assoc[$variantSkuCol] ?? '') : ($assoc['variant_sku'] ?? '');
+                $rawVariantName = $variantNameCol !== null ? ($assoc[$variantNameCol] ?? '') : ($assoc['variant_name'] ?? '');
+                $rawColor = $colorCol !== null ? ($assoc[$colorCol] ?? '') : '';
+                $rawSize = $sizeCol !== null ? ($assoc[$sizeCol] ?? '') : '';
+                $rawStock = $stockCol !== null ? ($assoc[$stockCol] ?? '') : ($assoc['stock_qty'] ?? '');
+                $rawWeight = $weightCol !== null ? ($assoc[$weightCol] ?? '') : ($assoc['weight_grams'] ?? '');
+                $rawActive = $activeCol !== null ? ($assoc[$activeCol] ?? '') : ($assoc['is_active'] ?? '');
                 $rawGtin = $gtinCol !== null ? ($assoc[$gtinCol] ?? '') : '';
                 $sheetNote = $reasonCol !== null ? ($assoc[$reasonCol] ?? '') : '';
                 $sku = $rawSku !== '' ? strtoupper($rawSku) : '';
 
                 $rowErrors = [];
                 $existingProduct = null;
+                $normName = $rawName !== '' ? CategoryHierarchyService::normalizeName($rawName) : '';
 
                 if ($sku !== '') {
                     $existingProduct = Product::query()->where('sku', $sku)->first();
@@ -281,8 +302,7 @@ class CatalogCsvService
                         $existingProduct = $gtinMatches[0];
                         $sku = (string) $existingProduct->sku;
                     }
-                } elseif ($rawName !== '') {
-                    $normName = CategoryHierarchyService::normalizeName($rawName);
+                } elseif ($normName !== '') {
                     $nameMatches = $productsByNormName[$normName] ?? [];
                     if (count($nameMatches) > 1) {
                         $rowErrors[] = "Correspondência incerta: mais de um produto existente coincide com \"{$rawName}\". Informe o SKU.";
@@ -292,12 +312,75 @@ class CatalogCsvService
                     }
                 }
 
+                // Reuse deterministic SKU within the same import batch when multiple variant rows share the same product name
                 if ($sku === '' && $rawName !== '') {
-                    $sku = $this->generateDeterministicSku($rawName);
+                    if ($normName !== '' && isset($batchProductSkuByNormName[$normName])) {
+                        $sku = $batchProductSkuByNormName[$normName];
+                    } else {
+                        $sku = $this->generateDeterministicSku($rawName);
+                        if ($normName !== '') {
+                            $batchProductSkuByNormName[$normName] = $sku;
+                        }
+                    }
+                } elseif ($sku !== '' && $normName !== '' && ! isset($batchProductSkuByNormName[$normName])) {
+                    $batchProductSkuByNormName[$normName] = $sku;
                 }
 
-                $variantSku = strtoupper(($assoc['variant_sku'] ?? '') ?: $sku);
+                // Compose optional variant attributes (Cor / Tamanho) and explicit variant label
+                $optionValues = [];
+                $labelParts = [];
+                if ($rawColor !== '') {
+                    $optionValues[] = [
+                        'attribute_slug' => 'cor',
+                        'attribute_name' => 'Cor',
+                        'value' => $rawColor,
+                        'value_slug' => Str::slug($rawColor),
+                    ];
+                    $labelParts[] = $rawColor;
+                }
+                if ($rawSize !== '') {
+                    $optionValues[] = [
+                        'attribute_slug' => 'tamanho',
+                        'attribute_name' => 'Tamanho',
+                        'value' => $rawSize,
+                        'value_slug' => Str::slug($rawSize),
+                    ];
+                    $labelParts[] = $rawSize;
+                }
+
+                $computedVariantName = $rawVariantName !== ''
+                    ? $rawVariantName
+                    : ($labelParts !== [] ? implode(' · ', $labelParts) : '');
+                $hasExplicitVariant = $rawColor !== ''
+                    || $rawSize !== ''
+                    || ($rawVariantName !== '' && mb_strtolower($rawVariantName) !== 'padrão' && mb_strtolower($rawVariantName) !== 'padrao')
+                    || ($rawVariantSku !== '' && strtoupper($rawVariantSku) !== $sku);
+
+                if ($hasExplicitVariant && $optionValues === [] && $computedVariantName !== '') {
+                    $optionValues[] = [
+                        'attribute_slug' => 'opcao',
+                        'attribute_name' => 'Opção',
+                        'value' => $computedVariantName,
+                        'value_slug' => Str::slug($computedVariantName),
+                    ];
+                }
+
+                $variantSignature = $this->buildVariantSignature($optionValues, $computedVariantName);
+
+                if ($rawVariantSku !== '') {
+                    $variantSku = strtoupper($rawVariantSku);
+                } elseif ($hasExplicitVariant && $sku !== '') {
+                    $variantSku = $this->buildDeterministicVariantSku($sku, $computedVariantName, $variantSignature);
+                } else {
+                    $variantSku = $sku;
+                }
+
                 $existingVariant = $variantSku !== '' ? ProductVariant::query()->where('sku', $variantSku)->first() : null;
+                if (! $existingVariant && $existingProduct && $hasExplicitVariant && $variantSignature !== '') {
+                    $existingVariant = $existingProduct->variants()
+                        ->where('variant_signature', $variantSignature)
+                        ->first();
+                }
 
                 $priceCents = $this->parsePriceField($assoc);
                 if ($priceCents === 0 && ! $priceHeaderPresent) {
@@ -305,6 +388,24 @@ class CatalogCsvService
                         $priceCents = $existingVariant->price_cents;
                     } elseif ($existingProduct) {
                         $priceCents = $existingProduct->price_cents;
+                    }
+                }
+
+                $hasStockCol = $rawStock !== '';
+                $parsedStockQty = null;
+                if ($hasStockCol) {
+                    if (! preg_match('/^\d+$/', $rawStock)) {
+                        $rowErrors[] = "Estoque inválido: \"{$rawStock}\" (informe um número inteiro >= 0).";
+                    } else {
+                        $parsedStockQty = (int) $rawStock;
+                    }
+                }
+
+                $parsedWeightGrams = null;
+                if ($rawWeight !== '') {
+                    $parsedWeightGrams = $this->parseWeightGrams($rawWeight, $weightCol ?? '');
+                    if ($parsedWeightGrams === -1) {
+                        $rowErrors[] = "Peso inválido: \"{$rawWeight}\" (informe em gramas, ex.: 250 ou 0,25 kg).";
                     }
                 }
 
@@ -326,14 +427,22 @@ class CatalogCsvService
                     $rowErrors[] = $missingMsg;
                 }
 
-                if ($rawSku === '' && empty($assoc['variant_sku']) && $rawName !== '') {
-                    $normKey = CategoryHierarchyService::normalizeName($rawName);
-                    if (isset($seenAutoNames[$normKey])) {
+                if (! $hasExplicitVariant && $rawSku === '' && $rawVariantSku === '' && $normName !== '') {
+                    if (isset($seenAutoSimpleNames[$normName])) {
                         $rowErrors[] = "Produto duplicado na própria planilha: \"{$rawName}\".";
                     }
-                    $seenAutoNames[$normKey] = true;
-                } elseif ($variantSku !== '' && isset($seenVariantSkus[$variantSku])) {
-                    $rowErrors[] = "SKU de variação duplicado no arquivo: {$variantSku}.";
+                    $seenAutoSimpleNames[$normName] = true;
+                } else {
+                    if ($variantSku !== '' && isset($seenVariantSkus[$variantSku])) {
+                        $rowErrors[] = "SKU de variação duplicado no arquivo: {$variantSku}.";
+                    }
+                    if ($hasExplicitVariant && $sku !== '' && $variantSignature !== '') {
+                        $sigKey = $sku.'::'.$variantSignature;
+                        if (isset($seenProductVariantSignatures[$sigKey])) {
+                            $rowErrors[] = "Variação duplicada para \"{$rawName}\": {$computedVariantName}.";
+                        }
+                        $seenProductVariantSignatures[$sigKey] = true;
+                    }
                 }
 
                 if ($catResolution['has_unresolved']) {
@@ -368,6 +477,16 @@ class CatalogCsvService
                 }
 
                 $effectiveName = $rawName !== '' ? $rawName : ($existingProduct ? $existingProduct->name : '');
+                $resolvedStockPreview = $parsedStockQty !== null
+                    ? $parsedStockQty
+                    : ($existingVariant ? $existingVariant->stock_qty : 0);
+                $resolvedWeightPreview = ($parsedWeightGrams !== null && $parsedWeightGrams > 0)
+                    ? $parsedWeightGrams
+                    : (($existingVariant !== null && $existingVariant->weight_grams)
+                        ? (int) $existingVariant->weight_grams
+                        : (($existingProduct !== null && $existingProduct->weight_grams)
+                            ? (int) $existingProduct->weight_grams
+                            : 200));
 
                 if ($rowErrors !== []) {
                     $reasonJoined = implode(' | ', $rowErrors);
@@ -395,9 +514,20 @@ class CatalogCsvService
                     $assoc['_sheet_row'] = $sheetRowNum;
                     $assoc['_sku'] = $sku;
                     $assoc['_gtin'] = $rawGtin !== '' ? $rawGtin : null;
+                    $assoc['_brand'] = $rawBrand;
                     $assoc['_variant_sku'] = $variantSku;
+                    $assoc['_variant_name'] = $computedVariantName;
+                    $assoc['_color'] = $rawColor;
+                    $assoc['_size'] = $rawSize;
+                    $assoc['_option_values'] = $optionValues;
+                    $assoc['_variant_signature'] = $variantSignature;
+                    $assoc['_has_explicit_variant'] = $hasExplicitVariant;
                     $assoc['_name'] = $effectiveName;
                     $assoc['_price_cents'] = $priceCents;
+                    $assoc['_has_stock_col'] = $hasStockCol;
+                    $assoc['_stock_qty'] = $parsedStockQty;
+                    $assoc['_weight_grams'] = ($parsedWeightGrams !== null && $parsedWeightGrams > 0) ? $parsedWeightGrams : null;
+                    $assoc['_is_active'] = $this->parseActiveFlag($rawActive);
                     $assoc['_cost_provided'] = $costProvided;
                     $assoc['_cost_cents'] = $parsedCostCents;
                     $assoc['_resolved_category_ids'] = $catResolution['category_ids'];
@@ -417,9 +547,14 @@ class CatalogCsvService
                     'sheet_row' => $sheetRowNum,
                     'sku' => $sku,
                     'variant_sku' => $variantSku,
+                    'variant_name' => $computedVariantName !== '' ? $computedVariantName : 'Padrão',
+                    'color' => $rawColor !== '' ? $rawColor : null,
+                    'size' => $rawSize !== '' ? $rawSize : null,
+                    'brand' => $rawBrand !== '' ? $rawBrand : null,
                     'name' => $effectiveName,
                     'price_cents' => $priceCents,
-                    'stock_qty' => ($assoc['stock_qty'] ?? '') !== '' ? (int) $assoc['stock_qty'] : ($existingVariant ? $existingVariant->stock_qty : 0),
+                    'stock_qty' => $resolvedStockPreview,
+                    'weight_grams' => $resolvedWeightPreview,
                     'exists' => $existingProduct !== null || $existingVariant !== null,
                     'raw_category' => $rawCategory,
                     'category_status' => $catResolution['status'],
@@ -445,17 +580,34 @@ class CatalogCsvService
             ]);
         }
 
+        // Group valid rows by product SKU so multi-variant spreadsheets create/update each product ONCE
+        $groupedValidRows = [];
+        foreach ($rows as $row) {
+            $groupedValidRows[$row['_sku']][] = $row;
+        }
+
         $validPreviewRows = array_filter($preview, fn (array $p): bool => $p['row_errors'] === []);
-        $wouldUpdate = count(array_filter($validPreviewRows, fn (array $p): bool => (bool) $p['exists']));
-        $wouldCreate = count($validPreviewRows) - $wouldUpdate;
+        $wouldCreate = 0;
+        $wouldUpdate = 0;
+        foreach ($groupedValidRows as $groupRows) {
+            $isExistingGroup = ! empty($groupRows[0]['_existing_product_id']);
+            if ($isExistingGroup) {
+                $wouldUpdate++;
+            } else {
+                $wouldCreate++;
+            }
+        }
 
         if ($dryRun || (! $skipInvalid && count($errors) > 0)) {
             return [
                 'dry_run' => true,
                 'total_rows' => count($preview),
                 'valid_rows' => count($validPreviewRows),
+                'unique_products' => count($groupedValidRows),
                 'created' => $wouldCreate,
                 'updated' => $wouldUpdate,
+                'variants_created' => 0,
+                'variants_updated' => 0,
                 'pending_count' => count($pendingRows),
                 'pending_rows' => $pendingRows,
                 'errors' => $errors,
@@ -463,134 +615,205 @@ class CatalogCsvService
             ];
         }
 
-        DB::transaction(function () use ($rows, &$created, &$updated, $actor): void {
-            foreach ($rows as $row) {
+        DB::transaction(function () use ($groupedValidRows, &$created, &$updated, &$variantsCreated, &$variantsUpdated, $actor): void {
+            foreach ($groupedValidRows as $productSku => $groupRows) {
+                $firstRow = $groupRows[0];
+                $isMultiVariantGroup = count($groupRows) > 1
+                    || collect($groupRows)->contains(fn (array $r): bool => (bool) $r['_has_explicit_variant']);
+
                 $brandId = null;
-                if (! empty($row['brand']) || ! empty($row['marca'])) {
-                    $brandName = (string) ($row['brand'] ?? $row['marca']);
-                    $brand = Brand::query()->firstOrCreate(
-                        ['slug' => Str::slug($brandName)],
-                        ['name' => $brandName, 'is_active' => true]
-                    );
-                    $brandId = $brand->id;
+                foreach ($groupRows as $gr) {
+                    if (! empty($gr['_brand'])) {
+                        $brandName = (string) $gr['_brand'];
+                        $brand = Brand::query()->firstOrCreate(
+                            ['slug' => Str::slug($brandName)],
+                            ['name' => $brandName, 'is_active' => true]
+                        );
+                        $brandId = $brand->id;
+                        break;
+                    }
                 }
 
-                $existing = ! empty($row['_existing_product_id'])
-                    ? Product::query()->find((int) $row['_existing_product_id'])
-                    : Product::query()->where('sku', $row['_sku'])->first();
+                $existing = ! empty($firstRow['_existing_product_id'])
+                    ? Product::query()->find((int) $firstRow['_existing_product_id'])
+                    : Product::query()->where('sku', $productSku)->first();
 
-                $priceCents = (int) $row['_price_cents'];
-                $promoCents = ! empty($row['promo_price_cents']) ? (int) $row['promo_price_cents'] : null;
-                $weightGrams = max(50, (int) (($row['weight_grams'] ?? '') ?: 200));
-                $isActive = ($row['is_active'] ?? '1') !== '0';
-                $costProvided = (bool) $row['_cost_provided'];
-                $costCents = $row['_cost_cents'];
-                $isPrimaryVariantRow = $row['_variant_sku'] === $row['_sku'];
+                $minPriceCents = min(array_map(fn (array $r): int => (int) $r['_price_cents'], $groupRows));
+                $promoCandidates = array_values(array_filter(array_map(
+                    fn (array $r): ?int => ! empty($r['promo_price_cents']) ? (int) $r['promo_price_cents'] : null,
+                    $groupRows
+                )));
+                $productPromoCents = $promoCandidates !== [] ? min($promoCandidates) : null;
+                $firstWeight = null;
+                foreach ($groupRows as $gr) {
+                    if (! empty($gr['_weight_grams'])) {
+                        $firstWeight = (int) $gr['_weight_grams'];
+                        break;
+                    }
+                }
+                $weightGrams = max(1, $firstWeight ?? ($existing !== null ? (int) $existing->weight_grams : 200));
+                $anyActive = collect($groupRows)->contains(fn (array $r): bool => (bool) $r['_is_active']);
+
+                $variationAttributes = $isMultiVariantGroup
+                    ? $this->buildVariationAttributesForGroup($groupRows, $existing)
+                    : null;
+
+                $firstCostProvided = (bool) $firstRow['_cost_provided'];
+                $firstCostCents = $firstRow['_cost_cents'];
+                $isPrimarySimpleCost = ! $isMultiVariantGroup && $firstCostProvided;
 
                 if ($existing) {
                     $prodUpdate = [
-                        'name' => $row['_name'],
+                        'name' => $firstRow['_name'],
                         'brand_id' => $brandId ?? $existing->brand_id,
-                        'price_cents' => $priceCents,
-                        'promo_price_cents' => $promoCents,
+                        'price_cents' => $minPriceCents,
+                        'promo_price_cents' => $productPromoCents,
                         'weight_grams' => $weightGrams,
-                        'is_active' => $isActive,
+                        'is_active' => $anyActive,
                     ];
-                    if (! empty($row['_gtin']) && empty($existing->gtin)) {
-                        $prodUpdate['gtin'] = $row['_gtin'];
+                    if ($isMultiVariantGroup) {
+                        $prodUpdate['product_type'] = ProductType::Variable;
+                        $prodUpdate['has_variants'] = true;
+                        if ($variationAttributes !== null && $variationAttributes !== []) {
+                            $prodUpdate['variation_attributes'] = $variationAttributes;
+                        }
                     }
-                    if ($costProvided && $isPrimaryVariantRow) {
-                        $prodUpdate['cost_cents'] = $costCents;
+                    if (! empty($firstRow['_gtin']) && empty($existing->gtin)) {
+                        $prodUpdate['gtin'] = $firstRow['_gtin'];
+                    }
+                    if ($isPrimarySimpleCost) {
+                        $prodUpdate['cost_cents'] = $firstCostCents;
                     }
                     $existing->update($prodUpdate);
                     $product = $existing;
                     $updated++;
                 } else {
                     $slug = $this->resolveAvailableProductSlug(
-                        ! empty($row['slug']) ? (string) $row['slug'] : (string) $row['_name']
+                        ! empty($firstRow['slug']) ? (string) $firstRow['slug'] : (string) $firstRow['_name']
                     );
                     $product = Product::query()->create([
                         'brand_id' => $brandId,
-                        'name' => $row['_name'],
+                        'name' => $firstRow['_name'],
                         'slug' => $slug,
-                        'sku' => $row['_sku'],
-                        'gtin' => $row['_gtin'] ?? null,
-                        'product_type' => ProductType::Simple,
-                        'cost_cents' => ($costProvided && $isPrimaryVariantRow) ? $costCents : null,
-                        'price_cents' => $priceCents,
-                        'promo_price_cents' => $promoCents,
+                        'sku' => $productSku,
+                        'gtin' => $firstRow['_gtin'] ?? null,
+                        'product_type' => $isMultiVariantGroup ? ProductType::Variable : ProductType::Simple,
+                        'has_variants' => $isMultiVariantGroup,
+                        'variation_attributes' => $variationAttributes,
+                        'cost_cents' => $isPrimarySimpleCost ? $firstCostCents : null,
+                        'price_cents' => $minPriceCents,
+                        'promo_price_cents' => $productPromoCents,
                         'weight_grams' => $weightGrams,
-                        'is_active' => $isActive,
+                        'is_active' => $anyActive,
                     ]);
                     $created++;
                 }
 
-                $resolvedCatIds = $row['_resolved_category_ids'];
+                // Merge categories across all rows of this product group
+                $resolvedCatIds = [];
+                $primaryCatId = null;
+                foreach ($groupRows as $gr) {
+                    if (! empty($gr['_resolved_category_ids'])) {
+                        $resolvedCatIds = array_merge($resolvedCatIds, $gr['_resolved_category_ids']);
+                        if ($primaryCatId === null && ! empty($gr['_primary_category_id'])) {
+                            $primaryCatId = (int) $gr['_primary_category_id'];
+                        }
+                    }
+                }
+                $resolvedCatIds = array_values(array_unique($resolvedCatIds));
                 if ($resolvedCatIds !== []) {
                     $existingIds = $product->categories()->pluck('categories.id')->all();
                     $merged = array_values(array_unique(array_merge($resolvedCatIds, $existingIds)));
                     $this->categoryHierarchy->syncProductCategories(
                         $product,
                         $merged,
-                        $row['_primary_category_id'] ?? $resolvedCatIds[0]
+                        $primaryCatId ?? $resolvedCatIds[0]
                     );
                 }
 
-                $existingVariant = ProductVariant::query()->where('sku', $row['_variant_sku'])->first();
-                if (! $existingVariant && $existing && $isPrimaryVariantRow) {
-                    $existingVariant = $product->variants()->where('is_default', true)->first();
-                }
+                foreach ($groupRows as $vIdx => $row) {
+                    $priceCents = (int) $row['_price_cents'];
+                    $promoCents = ! empty($row['promo_price_cents']) ? (int) $row['promo_price_cents'] : null;
+                    $rowWeight = $row['_weight_grams'] !== null ? max(1, (int) $row['_weight_grams']) : $weightGrams;
+                    $isActive = (bool) $row['_is_active'];
+                    $costProvided = (bool) $row['_cost_provided'];
+                    $costCents = $row['_cost_cents'];
+                    $isPrimaryVariantRow = $vIdx === 0;
+                    $variantLabel = $row['_variant_name'] !== '' ? (string) $row['_variant_name'] : 'Padrão';
 
-                $hasStockCol = array_key_exists('stock_qty', $row) && $row['stock_qty'] !== '';
-                $newStockQty = $hasStockCol ? max(0, (int) $row['stock_qty']) : ($existingVariant ? $existingVariant->stock_qty : 0);
-
-                if ($existingVariant) {
-                    $prevStockQty = $existingVariant->stock_qty;
-                    $varUpdate = [
-                        'product_id' => $product->id,
-                        'name' => ($row['variant_name'] ?? '') ?: $existingVariant->name,
-                        'price_cents' => $priceCents,
-                        'promo_price_cents' => $promoCents,
-                        'weight_grams' => $weightGrams,
-                        'is_default' => $existingVariant->is_default || $isPrimaryVariantRow,
-                        'is_active' => $isActive,
-                    ];
-                    if ($costProvided) {
-                        $varUpdate['cost_cents'] = $costCents;
+                    $existingVariant = ProductVariant::query()->where('sku', $row['_variant_sku'])->first();
+                    if (! $existingVariant && $row['_variant_signature'] !== '') {
+                        $existingVariant = $product->variants()
+                            ->where('variant_signature', $row['_variant_signature'])
+                            ->first();
                     }
-                    $existingVariant->update($varUpdate);
-
-                    if ($hasStockCol && $newStockQty !== $prevStockQty) {
-                        $this->inventory->adjustStock(
-                            $existingVariant,
-                            $newStockQty - $prevStockQty,
-                            InventoryMovementType::Adjustment,
-                            $actor,
-                            'Importação CSV/Excel de catálogo'
-                        );
+                    if (! $existingVariant && ! $isMultiVariantGroup) {
+                        $existingVariant = $product->variants()->where('is_default', true)->first();
                     }
-                } else {
-                    $savedVariant = ProductVariant::query()->create([
-                        'product_id' => $product->id,
-                        'sku' => $row['_variant_sku'],
-                        'name' => ($row['variant_name'] ?? '') ?: 'Padrão',
-                        'price_cents' => $priceCents,
-                        'promo_price_cents' => $promoCents,
-                        'cost_cents' => $costProvided ? $costCents : null,
-                        'stock_qty' => 0,
-                        'reserved_qty' => 0,
-                        'weight_grams' => $weightGrams,
-                        'is_default' => $isPrimaryVariantRow || ! $product->variants()->exists(),
-                        'is_active' => $isActive,
-                    ]);
-                    if ($newStockQty > 0) {
-                        $this->inventory->adjustStock(
-                            $savedVariant,
-                            $newStockQty,
-                            InventoryMovementType::In,
-                            $actor,
-                            'Importação CSV/Excel (saldo inicial)'
-                        );
+
+                    $hasStockCol = (bool) $row['_has_stock_col'];
+                    $newStockQty = $hasStockCol
+                        ? max(0, (int) $row['_stock_qty'])
+                        : ($existingVariant ? $existingVariant->stock_qty : 0);
+
+                    if ($existingVariant) {
+                        $prevStockQty = $existingVariant->stock_qty;
+                        $varUpdate = [
+                            'product_id' => $product->id,
+                            'name' => $variantLabel !== 'Padrão' ? $variantLabel : ($existingVariant->name ?: 'Padrão'),
+                            'option_values' => $row['_option_values'] !== [] ? $row['_option_values'] : $existingVariant->option_values,
+                            'variant_signature' => $row['_variant_signature'] !== '' ? $row['_variant_signature'] : $existingVariant->variant_signature,
+                            'price_cents' => $priceCents,
+                            'promo_price_cents' => $promoCents,
+                            'weight_grams' => $rowWeight,
+                            'inherits_weight' => $row['_weight_grams'] === null,
+                            'is_default' => $existingVariant->is_default || ($isPrimaryVariantRow && ! $product->variants()->where('is_default', true)->exists()),
+                            'is_active' => $isActive,
+                            'sort_order' => $vIdx,
+                        ];
+                        if ($costProvided) {
+                            $varUpdate['cost_cents'] = $costCents;
+                        }
+                        $existingVariant->update($varUpdate);
+                        $variantsUpdated++;
+
+                        if ($hasStockCol && $newStockQty !== $prevStockQty) {
+                            $this->inventory->adjustStock(
+                                $existingVariant,
+                                $newStockQty - $prevStockQty,
+                                InventoryMovementType::Adjustment,
+                                $actor,
+                                'Importação CSV/Excel de catálogo'
+                            );
+                        }
+                    } else {
+                        $savedVariant = ProductVariant::query()->create([
+                            'product_id' => $product->id,
+                            'sku' => $row['_variant_sku'],
+                            'name' => $variantLabel,
+                            'option_values' => $row['_option_values'] !== [] ? $row['_option_values'] : null,
+                            'variant_signature' => $row['_variant_signature'] !== '' ? $row['_variant_signature'] : null,
+                            'price_cents' => $priceCents,
+                            'promo_price_cents' => $promoCents,
+                            'cost_cents' => $costProvided ? $costCents : null,
+                            'stock_qty' => 0,
+                            'reserved_qty' => 0,
+                            'weight_grams' => $rowWeight,
+                            'inherits_weight' => $row['_weight_grams'] === null,
+                            'is_default' => $isPrimaryVariantRow && ! $product->variants()->where('is_default', true)->exists(),
+                            'is_active' => $isActive,
+                            'sort_order' => $vIdx,
+                        ]);
+                        $variantsCreated++;
+                        if ($newStockQty > 0) {
+                            $this->inventory->adjustStock(
+                                $savedVariant,
+                                $newStockQty,
+                                InventoryMovementType::In,
+                                $actor,
+                                'Importação CSV/Excel (saldo inicial)'
+                            );
+                        }
                     }
                 }
             }
@@ -600,13 +823,170 @@ class CatalogCsvService
             'dry_run' => false,
             'total_rows' => count($preview),
             'valid_rows' => count($rows),
+            'unique_products' => count($groupedValidRows),
             'created' => $created,
             'updated' => $updated,
+            'variants_created' => $variantsCreated,
+            'variants_updated' => $variantsUpdated,
             'pending_count' => count($pendingRows),
             'pending_rows' => $pendingRows,
             'errors' => $errors,
             'preview' => array_slice($preview, 0, 200),
         ];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $optionValues
+     */
+    private function buildVariantSignature(array $optionValues, string $variantName): string
+    {
+        if ($optionValues !== []) {
+            $pairs = [];
+            foreach ($optionValues as $opt) {
+                $a = Str::slug((string) ($opt['attribute_slug'] ?? $opt['attribute_name'] ?? ''));
+                $v = Str::slug((string) ($opt['value_slug'] ?? $opt['value'] ?? ''));
+                if ($a !== '' && $v !== '') {
+                    $pairs[$a] = "{$a}={$v}";
+                }
+            }
+            if ($pairs !== []) {
+                ksort($pairs);
+
+                return implode('|', $pairs);
+            }
+        }
+
+        $slug = Str::slug($variantName);
+
+        return $slug !== '' ? "nome={$slug}" : '';
+    }
+
+    private function buildDeterministicVariantSku(string $productSku, string $variantName, string $signature): string
+    {
+        $tokenSource = $variantName !== '' ? $variantName : $signature;
+        $slugPart = strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', Str::ascii($tokenSource)) ?: 'VAR', 0, 12));
+        $hashPart = strtoupper(substr(sprintf('%08x', crc32($signature !== '' ? $signature : mb_strtolower($tokenSource))), 0, 4));
+
+        return substr("{$productSku}-{$slugPart}-{$hashPart}", 0, 80);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $groupRows
+     * @return list<array<string, mixed>>
+     */
+    private function buildVariationAttributesForGroup(array $groupRows, ?Product $existing): array
+    {
+        $buckets = [];
+        if ($existing && is_array($existing->variation_attributes)) {
+            foreach ($existing->variation_attributes as $axis) {
+                $aSlug = (string) ($axis['slug'] ?? Str::slug((string) ($axis['name'] ?? '')));
+                if ($aSlug === '') {
+                    continue;
+                }
+                $buckets[$aSlug] = [
+                    'slug' => $aSlug,
+                    'name' => (string) ($axis['name'] ?? ucfirst($aSlug)),
+                    'display_type' => (string) ($axis['display_type'] ?? ($aSlug === 'cor' ? 'color_swatch' : 'pill')),
+                    'values' => [],
+                ];
+                foreach (($axis['values'] ?? []) as $val) {
+                    $vLabel = is_array($val) ? (string) ($val['value'] ?? '') : (string) $val;
+                    $vSlug = is_array($val) ? (string) ($val['slug'] ?? Str::slug($vLabel)) : Str::slug($vLabel);
+                    if ($vLabel !== '' && $vSlug !== '') {
+                        $buckets[$aSlug]['values'][$vSlug] = [
+                            'slug' => $vSlug,
+                            'value' => $vLabel,
+                            'color_hex' => is_array($val) ? ($val['color_hex'] ?? null) : null,
+                        ];
+                    }
+                }
+            }
+        }
+
+        foreach ($groupRows as $row) {
+            foreach ($row['_option_values'] as $opt) {
+                $aSlug = (string) ($opt['attribute_slug'] ?? 'opcao');
+                $aName = (string) ($opt['attribute_name'] ?? ucfirst($aSlug));
+                $vLabel = (string) ($opt['value'] ?? '');
+                $vSlug = (string) ($opt['value_slug'] ?? Str::slug($vLabel));
+                if ($vLabel === '' || $vSlug === '') {
+                    continue;
+                }
+                if (! isset($buckets[$aSlug])) {
+                    $buckets[$aSlug] = [
+                        'slug' => $aSlug,
+                        'name' => $aName,
+                        'display_type' => $aSlug === 'cor' ? 'color_swatch' : 'pill',
+                        'values' => [],
+                    ];
+                }
+                $buckets[$aSlug]['values'][$vSlug] = [
+                    'slug' => $vSlug,
+                    'value' => $vLabel,
+                    'color_hex' => $buckets[$aSlug]['values'][$vSlug]['color_hex'] ?? null,
+                ];
+            }
+        }
+
+        $out = [];
+        foreach ($buckets as $bucket) {
+            if ($bucket['values'] !== []) {
+                $out[] = [
+                    'slug' => $bucket['slug'],
+                    'name' => $bucket['name'],
+                    'display_type' => $bucket['display_type'],
+                    'values' => array_values($bucket['values']),
+                ];
+            }
+        }
+
+        return $out;
+    }
+
+    private function parseWeightGrams(string $raw, string $headerKey): int
+    {
+        $lower = mb_strtolower(trim($raw));
+        if ($lower === '') {
+            return 0;
+        }
+        $isExplicitKg = str_contains($lower, 'kg') || str_contains($headerKey, 'kg');
+        $isExplicitGrams = (! $isExplicitKg) && (
+            preg_match('/\bg\b|grama/', $lower) === 1
+            || str_contains($headerKey, 'gram')
+            || str_ends_with($headerKey, '_g')
+            || str_contains($headerKey, '(g)')
+        );
+        $clean = preg_replace('/[^0-9,.\-]/', '', $lower) ?? '';
+        if ($clean === '' || str_starts_with($clean, '-')) {
+            return -1;
+        }
+        $hasDecimal = str_contains($clean, ',') || str_contains($clean, '.');
+        if (str_contains($clean, ',')) {
+            $clean = str_replace('.', '', $clean);
+            $clean = str_replace(',', '.', $clean);
+        }
+        if (! is_numeric($clean)) {
+            return -1;
+        }
+        $val = (float) $clean;
+        if ($val <= 0) {
+            return -1;
+        }
+
+        // Brazilian spreadsheets commonly express "Peso" in kg as decimals < 10 (e.g., 0,10 = 100g, 0,25 = 250g)
+        $isKg = $isExplicitKg || (! $isExplicitGrams && $hasDecimal && $val < 10.0);
+
+        return $isKg ? max(1, (int) round($val * 1000)) : max(1, (int) round($val));
+    }
+
+    private function parseActiveFlag(string $raw): bool
+    {
+        $norm = Str::ascii(mb_strtolower(trim($raw)));
+        if ($norm === '') {
+            return true;
+        }
+
+        return ! in_array($norm, ['0', 'false', 'nao', 'inativo', 'off'], true);
     }
 
     private function generateDeterministicSku(string $name): string

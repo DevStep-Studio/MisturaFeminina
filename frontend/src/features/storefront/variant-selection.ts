@@ -108,3 +108,36 @@ export function evaluateAxisOptionAvailability(
 
   return exactMatches.some((v) => v.in_stock) ? "in_stock" : "out_of_stock";
 }
+
+function isUsableImagePath(path?: string | null): path is string {
+  if (!path) return false;
+  const trimmed = path.trim();
+  if (!trimmed) return false;
+  return !trimmed.toLowerCase().includes("placeholder-product.svg");
+}
+
+/**
+ * Resolves the display image for a selected variant:
+ * uses the variant's own non-placeholder image when configured,
+ * otherwise falls back cleanly to the product's primary/gallery image.
+ */
+export function resolveVariantDisplayImage(
+  variant: ProductVariantData | null | undefined,
+  primaryImage?: string | null,
+  galleryImages?: Array<{ path?: string | null }> | null,
+): string | null {
+  if (variant && variant.inherits_image !== true && isUsableImagePath(variant.image_path)) {
+    return variant.image_path;
+  }
+  if (isUsableImagePath(primaryImage)) {
+    return primaryImage;
+  }
+  const firstGallery = galleryImages?.find((img) => isUsableImagePath(img.path));
+  if (firstGallery?.path) {
+    return firstGallery.path;
+  }
+  if (variant && isUsableImagePath(variant.image_path)) {
+    return variant.image_path;
+  }
+  return null;
+}

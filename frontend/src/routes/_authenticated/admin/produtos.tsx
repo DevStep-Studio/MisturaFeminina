@@ -1609,7 +1609,13 @@ function AdminProductsPage() {
         open={lifecycleModal().open}
         action={lifecycleModal().action}
         selection={currentSelectionPayload(lifecycleModal().productIds)}
-        onClose={() => setLifecycleModal((prev) => ({ ...prev, open: false }))}
+        onClose={() =>
+          setLifecycleModal((prev) => ({
+            ...prev,
+            open: false,
+            productIds: undefined,
+          }))
+        }
         onCommitted={(msg) => handleLifecycleCommitted(msg)}
       />
     </AdminLayout>

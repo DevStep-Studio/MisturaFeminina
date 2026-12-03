@@ -196,6 +196,7 @@ export interface ProductVariantData {
   available_stock: number;
   in_stock: boolean;
   is_default: boolean;
+  inherits_image?: boolean;
   image_path: string | null;
   waiting_restock_count?: number;
   attributes: {

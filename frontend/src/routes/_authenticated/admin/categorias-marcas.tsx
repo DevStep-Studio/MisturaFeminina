@@ -61,6 +61,7 @@ interface AdminBrand {
   logo_path: string | null;
   is_featured: boolean;
   is_active: boolean;
+  products_count?: number;
 }
 
 function firstValidationError(
@@ -204,17 +205,19 @@ export function AdminCategoriesBrandsPage(props: {
 
     setBrandSaving(true);
     try {
+      const savedId = editingBrandId();
+      const emptyVal = savedId ? null : undefined;
       const payload = {
         name: brandName().trim(),
         slug: brandSlug().trim() || undefined,
-        description: brandDesc().trim() || undefined,
-        seo_title: brandSeoTitle().trim() || undefined,
-        seo_description: brandSeoDesc().trim() || undefined,
-        logo_path: brandLogo().trim() || undefined,
+        description: brandDesc().trim() || emptyVal,
+        seo_title: brandSeoTitle().trim() || emptyVal,
+        seo_description: brandSeoDesc().trim() || emptyVal,
+        logo_path: brandLogo().trim() || emptyVal,
         is_featured: brandFeatured(),
         is_active: brandIsActive(),
       };
-      let savedId = editingBrandId();
+      let finalId = savedId;
       if (savedId) {
         await api(`/admin/brands/${savedId}`, {
           method: "PUT",
@@ -225,11 +228,11 @@ export function AdminCategoriesBrandsPage(props: {
           method: "POST",
           body: payload,
         });
-        savedId = res.data.id;
+        finalId = res.data.id;
       }
       setBrandDrawerOpen(false);
       await refetchBrands();
-      if (savedId) triggerRowHighlight(`brand:${savedId}`);
+      if (finalId) triggerRowHighlight(`brand:${finalId}`);
       setFeedback("Marca salva com sucesso.");
     } catch (err) {
       if (err instanceof ApiError) {
@@ -468,6 +471,17 @@ export function AdminCategoriesBrandsPage(props: {
                             <Show when={b.is_featured}>
                               <span class="rounded bg-[#f5ebf7] px-2 py-0.5 text-[11px] font-medium text-[#62298d]">
                                 Destaque na home
+                              </span>
+                            </Show>
+                            <Show when={!b.is_active}>
+                              <span class="rounded bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600">
+                                Inativa
+                              </span>
+                            </Show>
+                            <Show when={typeof b.products_count === "number"}>
+                              <span class="rounded border border-zinc-200 bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-600">
+                                {b.products_count}{" "}
+                                {b.products_count === 1 ? "produto" : "produtos"}
                               </span>
                             </Show>
                           </div>

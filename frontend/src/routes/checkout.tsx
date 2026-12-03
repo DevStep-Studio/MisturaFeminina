@@ -119,6 +119,10 @@ function CheckoutPage() {
       }
     }
   });
+  const mercadoPagoPublicKey = () =>
+    availableProviders().find((p) => p.id === "mercadopago")?.public_key ??
+    payments()?.public_key ??
+    null;
   const isPlupag = () => selectedProvider() === "plupag";
   const isMercadoPago = () => selectedProvider() === "mercadopago";
 
@@ -495,6 +499,7 @@ function CheckoutPage() {
                       <input
                         id="co-cpf"
                         type="text"
+                        inputMode="numeric"
                         required
                         value={cpf()}
                         onInput={(e) =>
@@ -540,6 +545,7 @@ function CheckoutPage() {
                       <input
                         id="co-cep"
                         type="text"
+                        inputMode="numeric"
                         required
                         maxLength={9}
                         value={cep()}
@@ -664,6 +670,7 @@ function CheckoutPage() {
                   <div class="mt-4">
                     <ShippingQuoteWidget
                       mode="cart"
+                      autoCalculate
                       initialCep={cep()}
                       selectedQuoteId={c().shipping_quote?.quote_id ?? null}
                       onSelectQuote={(q) => {
@@ -885,12 +892,12 @@ function CheckoutPage() {
                     when={
                       usesCardForm() &&
                       payments()?.enabled &&
-                      payments()?.public_key
+                      mercadoPagoPublicKey()
                     }
                   >
                     <CardPaymentFields
                       formId="store-checkout"
-                      publicKey={payments()!.public_key!}
+                      publicKey={mercadoPagoPublicKey()!}
                       amountCents={c().total_cents}
                       customerName={name()}
                       customerEmail={email()}

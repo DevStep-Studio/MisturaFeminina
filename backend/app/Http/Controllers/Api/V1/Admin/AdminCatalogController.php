@@ -520,6 +520,9 @@ class AdminCatalogController extends Controller
             $product->attributeValues()->detach();
             $product->wholesaleGroupItems()->delete();
             $product->wholesaleRuleProducts()->delete();
+            foreach ($product->variants()->get() as $variant) {
+                $variant->attributeValues()->detach();
+            }
             $product->variants()->delete();
             $product->images()->delete();
             $product->forceDelete();
@@ -1126,7 +1129,12 @@ class AdminCatalogController extends Controller
 
     public function listBrands(): JsonResponse
     {
-        return response()->json(['data' => Brand::query()->orderBy('name')->get()]);
+        return response()->json([
+            'data' => Brand::query()
+                ->withCount(['products' => fn ($q) => $q->whereNull('deleted_at')])
+                ->orderBy('name')
+                ->get(),
+        ]);
     }
 
     public function storeBrand(Request $request): JsonResponse
@@ -1142,13 +1150,39 @@ class AdminCatalogController extends Controller
             'seo_description' => ['nullable', 'string', 'max:320'],
         ]);
 
-        $slug = Str::slug((string) ($validated['slug'] ?? $validated['name']));
-        if (Brand::query()->where('slug', $slug)->exists()) {
-            $slug .= '-'.strtolower(Str::random(4));
+        $trimmedName = trim((string) $validated['name']);
+        if ($trimmedName === '') {
+            throw ValidationException::withMessages(['name' => ['Informe o nome da marca.']]);
+        }
+        $normalizedName = CategoryHierarchyService::normalizeName($trimmedName);
+        $duplicateName = Brand::query()->get(['id', 'name'])->contains(
+            fn (Brand $b): bool => CategoryHierarchyService::normalizeName($b->name) === $normalizedName
+        );
+        if ($duplicateName) {
+            throw ValidationException::withMessages(['name' => ['Já existe uma marca cadastrada com este nome.']]);
+        }
+        $validated['name'] = $trimmedName;
+
+        $manualSlug = ! empty($validated['slug']) ? Str::slug((string) $validated['slug']) : null;
+        if ($manualSlug !== null) {
+            if ($manualSlug === '') {
+                throw ValidationException::withMessages(['slug' => ['Informe um slug válido para a marca.']]);
+            }
+            if (Brand::query()->where('slug', $manualSlug)->exists()) {
+                throw ValidationException::withMessages(['slug' => ['Este slug já está em uso por outra marca.']]);
+            }
+            $slug = $manualSlug;
+        } else {
+            $slug = Str::slug($trimmedName) ?: 'marca';
+            if (Brand::query()->where('slug', $slug)->exists()) {
+                $slug .= '-'.strtolower(Str::random(4));
+            }
         }
 
         $brand = Brand::query()->create(array_merge($validated, ['slug' => $slug]));
+        $brand->loadCount(['products' => fn ($q) => $q->whereNull('deleted_at')]);
         SeoController::clearCaches();
+        $this->bulkRules->flushStorefrontCaches();
 
         return response()->json(['data' => $brand], 201);
     }
@@ -1167,9 +1201,28 @@ class AdminCatalogController extends Controller
             'seo_description' => ['nullable', 'string', 'max:320'],
         ]);
 
+        $trimmedName = trim((string) $validated['name']);
+        if ($trimmedName === '') {
+            throw ValidationException::withMessages(['name' => ['Informe o nome da marca.']]);
+        }
+        $normalizedName = CategoryHierarchyService::normalizeName($trimmedName);
+        $duplicateName = Brand::query()->where('id', '!=', $id)->get(['id', 'name'])->contains(
+            fn (Brand $b): bool => CategoryHierarchyService::normalizeName($b->name) === $normalizedName
+        );
+        if ($duplicateName) {
+            throw ValidationException::withMessages(['name' => ['Já existe outra marca cadastrada com este nome.']]);
+        }
+        $validated['name'] = $trimmedName;
+
         $oldSlug = $brand->slug;
         $newSlug = ! empty($validated['slug']) ? Str::slug((string) $validated['slug']) : $oldSlug;
-        if ($newSlug !== $oldSlug && ! Brand::query()->where('slug', $newSlug)->where('id', '!=', $id)->exists()) {
+        if ($newSlug !== $oldSlug) {
+            if ($newSlug === '') {
+                throw ValidationException::withMessages(['slug' => ['Informe um slug válido para a marca.']]);
+            }
+            if (Brand::query()->where('slug', $newSlug)->where('id', '!=', $id)->exists()) {
+                throw ValidationException::withMessages(['slug' => ['Este slug já está em uso por outra marca.']]);
+            }
             SlugRedirect::query()->updateOrCreate(
                 ['entity_type' => 'brand', 'old_slug' => $oldSlug],
                 ['new_slug' => $newSlug]
@@ -1180,9 +1233,12 @@ class AdminCatalogController extends Controller
         }
 
         $brand->update($validated);
+        $fresh = $brand->fresh();
+        $fresh?->loadCount(['products' => fn ($q) => $q->whereNull('deleted_at')]);
         SeoController::clearCaches();
+        $this->bulkRules->flushStorefrontCaches();
 
-        return response()->json(['data' => $brand->fresh()]);
+        return response()->json(['data' => $fresh]);
     }
 
     public function destroyBrand(Request $request, int $id): JsonResponse

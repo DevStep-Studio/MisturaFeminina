@@ -38,6 +38,7 @@ import {
   getVariantOptionMap,
   normalizeOptionSlug,
   resolveSelectedVariant,
+  resolveVariantDisplayImage,
 } from "../../features/storefront/variant-selection";
 import { addToReplenishment } from "../../features/storefront/replenishment";
 import {
@@ -468,7 +469,7 @@ function ProductDetailPage() {
     setSelectedVariantId(def?.id ?? null);
     setSelectedByAxis(def ? getVariantOptionMap(def) : {});
     setActiveImage(
-      def?.image_path || p.primary_image || p.images[0]?.path || null,
+      resolveVariantDisplayImage(def, p.primary_image, p.images),
     );
     setQty(1);
     setFeedback(null);
@@ -623,10 +624,10 @@ function ProductDetailPage() {
     const p = product();
     setSelectedVariantId(v.id);
     setSelectedByAxis(getVariantOptionMap(v));
-    if (v.image_path) {
+    if (p) {
+      setActiveImage(resolveVariantDisplayImage(v, p.primary_image, p.images));
+    } else if (v.image_path) {
       setActiveImage(v.image_path);
-    } else if (p) {
-      setActiveImage(p.primary_image || p.images[0]?.path || null);
     }
     setQty(1);
     setRestockMsg(null);
@@ -648,11 +649,9 @@ function ProductDetailPage() {
     setSelectedByAxis(nextMap);
     const resolved = resolveSelectedVariant(effectiveAxes(), nextMap, p.variants);
     setSelectedVariantId(resolved.variant?.id ?? null);
-    if (resolved.variant?.image_path) {
-      setActiveImage(resolved.variant.image_path);
-    } else {
-      setActiveImage(p.primary_image || p.images[0]?.path || null);
-    }
+    setActiveImage(
+      resolveVariantDisplayImage(resolved.variant, p.primary_image, p.images),
+    );
     setQty(1);
     setRestockMsg(null);
     if (
@@ -1189,13 +1188,17 @@ function ProductDetailPage() {
                                       >
                                         <Show
                                           when={(() => {
+                                            const showThumb =
+                                              effectiveAxes().length === 1 ||
+                                              axis.display_type === "color_swatch" ||
+                                              axis.slug === "cor" ||
+                                              axis.slug === "opcao";
+                                            if (!showThumb) return null;
                                             const match = p().variants.find(
                                               (v) =>
-                                                v.option_values?.some(
-                                                  (ov) =>
-                                                    ov.attribute_slug === axis.slug &&
-                                                    (ov.value_slug === val.slug || ov.value === val.value),
-                                                ) && Boolean(v.image_path),
+                                                getVariantOptionMap(v)[axis.slug] === val.slug &&
+                                                Boolean(v.image_path) &&
+                                                !v.image_path!.toLowerCase().includes("placeholder-product.svg"),
                                             );
                                             return match?.image_path ?? null;
                                           })()}

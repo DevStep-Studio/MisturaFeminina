@@ -13,6 +13,7 @@ import {
   evaluateAxisOptionAvailability,
   getVariantOptionMap,
   resolveSelectedVariant,
+  resolveVariantDisplayImage,
 } from "../../src/features/storefront/variant-selection";
 import type { AdminProductRow } from "../../src/features/admin/products/types";
 import type {
@@ -462,5 +463,53 @@ describe("Storefront Variation Axis Selection & Availability", () => {
       cor: "nude",
       volume: "8-ml",
     });
+  });
+
+  it("resolves variant own image without breaking fallback when image is inherited or placeholder", () => {
+    const withOwnImage: ProductVariantData = {
+      ...variants[0]!,
+      inherits_image: false,
+      image_path: "/storage/products/var-nude.webp",
+    };
+    const inheritedVariant: ProductVariantData = {
+      ...variants[2]!,
+      inherits_image: true,
+      image_path: "/storage/products/old-var.webp",
+    };
+    const placeholderVariant: ProductVariantData = {
+      ...variants[3]!,
+      inherits_image: false,
+      image_path: "/placeholder-product.svg",
+    };
+    const withoutImage: ProductVariantData = {
+      ...variants[4]!,
+      image_path: null,
+    };
+
+    expect(
+      resolveVariantDisplayImage(withOwnImage, "/storage/products/main.webp", [
+        { path: "/storage/products/gal-1.webp" },
+      ]),
+    ).toBe("/storage/products/var-nude.webp");
+
+    expect(
+      resolveVariantDisplayImage(inheritedVariant, "/storage/products/main.webp", [
+        { path: "/storage/products/gal-1.webp" },
+      ]),
+    ).toBe("/storage/products/main.webp");
+
+    expect(
+      resolveVariantDisplayImage(placeholderVariant, "/storage/products/main.webp", [
+        { path: "/storage/products/gal-1.webp" },
+      ]),
+    ).toBe("/storage/products/main.webp");
+
+    expect(
+      resolveVariantDisplayImage(withoutImage, "/placeholder-product.svg", [
+        { path: "/storage/products/gal-1.webp" },
+      ]),
+    ).toBe("/storage/products/gal-1.webp");
+
+    expect(resolveVariantDisplayImage(withoutImage, null, [])).toBeNull();
   });
 });

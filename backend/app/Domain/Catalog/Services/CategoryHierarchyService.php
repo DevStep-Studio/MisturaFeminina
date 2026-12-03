@@ -66,8 +66,20 @@ class CategoryHierarchyService
             ->get();
 
         $directCounts = DB::table('category_product')
-            ->select('category_id', DB::raw('COUNT(DISTINCT product_id) as total'))
-            ->groupBy('category_id')
+            ->join('products', 'category_product.product_id', '=', 'products.id')
+            ->whereNull('products.deleted_at')
+            ->select('category_product.category_id', DB::raw('COUNT(DISTINCT category_product.product_id) as total'))
+            ->groupBy('category_product.category_id')
+            ->pluck('total', 'category_id')
+            ->map(fn ($v): int => (int) $v)
+            ->all();
+
+        $activeDirectCounts = DB::table('category_product')
+            ->join('products', 'category_product.product_id', '=', 'products.id')
+            ->whereNull('products.deleted_at')
+            ->where('products.is_active', true)
+            ->select('category_product.category_id', DB::raw('COUNT(DISTINCT category_product.product_id) as total'))
+            ->groupBy('category_product.category_id')
             ->pluck('total', 'category_id')
             ->map(fn ($v): int => (int) $v)
             ->all();
@@ -79,8 +91,11 @@ class CategoryHierarchyService
             $childrenByParent[$pKey][] = (int) $cat->id;
         }
 
-        // Compute unique product counts across each subtree using 1 flat pivot read
-        $pivotRows = DB::table('category_product')->get(['category_id', 'product_id']);
+        // Compute unique product counts across each subtree using 1 flat pivot read (excluding soft-deleted)
+        $pivotRows = DB::table('category_product')
+            ->join('products', 'category_product.product_id', '=', 'products.id')
+            ->whereNull('products.deleted_at')
+            ->get(['category_product.category_id', 'category_product.product_id']);
         $productsByCat = [];
         foreach ($pivotRows as $row) {
             $productsByCat[(int) $row->category_id][(int) $row->product_id] = true;
@@ -104,12 +119,14 @@ class CategoryHierarchyService
             $ancestors = $this->resolveAncestorsFromMap($cat->id, $byId);
             $fullPath = implode(' → ', array_map(fn (array $a): string => $a['name'], $ancestors));
             $directCount = $directCounts[$cat->id] ?? 0;
+            $activeDirectCount = $activeDirectCounts[$cat->id] ?? 0;
             $subtreeCount = count($resolveSubtreeProducts($cat->id));
             $childrenCount = count($childrenByParent[$cat->id] ?? []);
 
             $arr = $cat->toArray();
             $arr['products_count'] = $directCount;
             $arr['direct_products_count'] = $directCount;
+            $arr['active_products_count'] = $activeDirectCount;
             $arr['subtree_products_count'] = $subtreeCount;
             $arr['children_count'] = $childrenCount;
             $arr['depth'] = max(0, count($ancestors) - 1);

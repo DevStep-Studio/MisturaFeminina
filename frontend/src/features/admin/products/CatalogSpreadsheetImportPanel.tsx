@@ -17,8 +17,15 @@ interface ImportPreviewRow {
   sheet?: string;
   sheet_row?: number;
   sku: string;
+  variant_sku?: string;
+  variant_name?: string;
+  color?: string | null;
+  size?: string | null;
+  brand?: string | null;
   name: string;
   price_cents: number;
+  stock_qty?: number;
+  weight_grams?: number;
   raw_category?: string;
   category_status?: "empty" | "matched" | "ambiguous" | "unmatched";
   matched_categories?: string[];
@@ -39,8 +46,11 @@ interface ImportReport {
   dry_run: boolean;
   total_rows: number;
   valid_rows?: number;
+  unique_products?: number;
   created: number;
   updated: number;
+  variants_created?: number;
+  variants_updated?: number;
   pending_count?: number;
   pending_rows?: Array<{
     row: number;
@@ -208,9 +218,7 @@ export function CatalogSpreadsheetImportPanel(props: {
             Importação de Produtos (Excel .xlsx e CSV)
           </h2>
           <p class="mt-0.5 text-xs text-zinc-500">
-            Aceita colunas <strong>Nome</strong>, <strong>Valor</strong> e{" "}
-            <strong>Categoria</strong> (ex.:{" "}
-            <code>Acessórios &gt; Brocas &gt; Brocas Diamantadas</code>). Imagens não são obrigatórias e o preço de venda não sobrescreve o custo.
+            Aceita colunas <strong>Nome</strong>, <strong>Categoria</strong>, <strong>Marca</strong>, <strong>Preço/Valor</strong>, <strong>Estoque</strong>, <strong>Peso</strong> e opcionais <strong>Cor</strong> / <strong>Tamanho</strong> / <strong>Variação</strong>. Linhas do mesmo produto são agrupadas automaticamente em variantes sem duplicar o produto pai.
           </p>
         </div>
         <a
@@ -325,6 +333,9 @@ export function CatalogSpreadsheetImportPanel(props: {
           <div class="space-y-3 pt-2">
             <div class="flex flex-wrap items-center gap-3 text-xs text-zinc-700">
               <span>Linhas analisadas: <strong>{rep().total_rows}</strong></span>
+              <Show when={rep().unique_products !== undefined}>
+                <span>Produtos únicos: <strong>{rep().unique_products}</strong></span>
+              </Show>
               <span>Novos: <strong>{rep().created}</strong></span>
               <span>Atualizações: <strong>{rep().updated}</strong></span>
               <Show when={rep().errors.length > 0}>
@@ -338,8 +349,8 @@ export function CatalogSpreadsheetImportPanel(props: {
               <table class="w-full min-w-[760px] border-collapse text-left text-xs">
                 <thead>
                   <tr class="border-b border-zinc-200 bg-zinc-50 text-[11px] text-zinc-600">
-                    <th class="px-3 py-2">Linha / Produto</th>
-                    <th class="px-3 py-2 text-right">Valor venda</th>
+                    <th class="px-3 py-2">Linha / Produto e Variante</th>
+                    <th class="px-3 py-2 text-right">Valor / Estoque / Peso</th>
                     <th class="px-3 py-2 text-right">Custo</th>
                     <th class="px-3 py-2">Categoria na planilha</th>
                     <th class="px-3 py-2">Vínculo / Correção</th>
@@ -353,9 +364,19 @@ export function CatalogSpreadsheetImportPanel(props: {
                           <p class="font-semibold text-zinc-900">
                             #{row.row} · {row.name || "Sem nome"}
                           </p>
-                          <p class="font-mono text-[11px] text-zinc-500">
-                            SKU: {row.sku}
-                          </p>
+                          <div class="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-zinc-500">
+                            <span>SKU: {row.sku}</span>
+                            <Show when={row.variant_name && row.variant_name !== "Padrão"}>
+                              <span class="rounded bg-[#f5ebf7] px-1.5 py-0.5 font-sans text-[10px] font-semibold text-[#62298d]">
+                                Variante: {row.variant_name}
+                              </span>
+                            </Show>
+                            <Show when={row.brand}>
+                              <span class="rounded bg-zinc-100 px-1.5 py-0.5 font-sans text-[10px] text-zinc-700">
+                                {row.brand}
+                              </span>
+                            </Show>
+                          </div>
                           <For each={row.row_errors ?? []}>
                             {(err) => (
                               <p class="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-red-700">
@@ -365,8 +386,11 @@ export function CatalogSpreadsheetImportPanel(props: {
                             )}
                           </For>
                         </td>
-                        <td class="px-3 py-2.5 text-right font-semibold tabular-nums text-zinc-900">
-                          {formatCents(row.price_cents)}
+                        <td class="px-3 py-2.5 text-right tabular-nums text-zinc-900">
+                          <p class="font-semibold">{formatCents(row.price_cents)}</p>
+                          <p class="text-[11px] text-zinc-500">
+                            {row.stock_qty ?? 0} un. · {row.weight_grams ?? 200} g
+                          </p>
                         </td>
                         <td class="px-3 py-2.5 text-right tabular-nums text-zinc-500">
                           {row.new_cost_display || "Não informado"}

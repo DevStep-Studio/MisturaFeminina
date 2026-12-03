@@ -890,6 +890,7 @@ export function ProductCatalogTable(props: {
 
               return (
                 <div
+                  data-row-menu-root
                   class={`px-3 py-2.5 ${
                     props.highlightedId === p.id ? "adm-row-saved" : ""
                   }`}

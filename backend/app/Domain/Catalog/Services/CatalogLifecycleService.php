@@ -45,8 +45,22 @@ class CatalogLifecycleService
             ->distinct('order_id')
             ->count('order_id');
 
+        $initialSeedReasons = [
+            'Saldo inicial do produto',
+            'Saldo inicial da variação',
+            'Importação CSV/Excel (saldo inicial)',
+        ];
+
         $movementsCount = $variantIds !== []
-            ? InventoryMovement::query()->whereIn('product_variant_id', $variantIds)->count()
+            ? InventoryMovement::query()
+                ->whereIn('product_variant_id', $variantIds)
+                ->where(function ($mq) use ($initialSeedReasons): void {
+                    $mq->whereNotNull('order_id')
+                        ->orWhere('type', '!=', 'in')
+                        ->orWhereNull('reason')
+                        ->orWhereNotIn('reason', $initialSeedReasons);
+                })
+                ->count()
             : 0;
 
         $receiptsCount = GoodsReceiptItem::query()->where('product_id', $product->id)->count();
@@ -312,6 +326,9 @@ class CatalogLifecycleService
                         $product->attributeValues()->detach();
                         $product->wholesaleGroupItems()->delete();
                         $product->wholesaleRuleProducts()->delete();
+                        foreach ($product->variants()->get() as $variant) {
+                            $variant->attributeValues()->detach();
+                        }
                         $product->variants()->delete();
                         $product->images()->delete();
                         $product->forceDelete();

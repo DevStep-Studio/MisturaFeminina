@@ -765,8 +765,10 @@ function AdminOrdersPage() {
                               />
                               <div class="min-w-0 flex-1 pt-0.5">
                                 <span class="font-medium text-zinc-900">
-                                  {item.quantity}x {item.product_name_snapshot}{" "}
-                                  ({item.variant_name_snapshot})
+                                  {item.quantity}x {item.product_name_snapshot}
+                                  <Show when={item.variant_name_snapshot}>
+                                    {" "}({item.variant_name_snapshot})
+                                  </Show>
                                 </span>
                                 <span class="ml-1.5 font-mono text-[10px] text-zinc-500">
                                   {item.sku_snapshot}

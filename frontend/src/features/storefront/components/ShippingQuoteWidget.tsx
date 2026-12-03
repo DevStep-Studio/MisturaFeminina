@@ -12,6 +12,7 @@ interface ShippingQuoteWidgetProps {
   selectedQuoteId?: number | null;
   onSelectQuote?: (quote: ShippingOptionData) => void;
   initialCep?: string | null;
+  autoCalculate?: boolean;
 }
 
 export function ShippingQuoteWidget(props: ShippingQuoteWidgetProps) {
@@ -27,16 +28,21 @@ export function ShippingQuoteWidget(props: ShippingQuoteWidgetProps) {
   createEffect(() => {
     const value = props.initialCep;
     if (value !== undefined) {
-      setCep(formatCep(value ?? ""));
-      setQuotes([]);
+      const formatted = formatCep(value ?? "");
+      const digits = formatted.replace(/\D/g, "");
+      setCep(formatted);
+      if (queriedCep() !== digits) {
+        setQuotes([]);
+      }
+      if (props.autoCalculate && digits.length === 8 && queriedCep() !== digits && !loading()) {
+        void calculateForDigits(digits);
+      }
     }
   });
 
-  async function calculate(e: Event) {
-    e.preventDefault();
+  async function calculateForDigits(digits: string) {
     setError(null);
     setNotice(null);
-    const digits = cep().replace(/\D/g, "");
     if (digits.length !== 8) {
       setError("Informe um CEP válido com 8 dígitos.");
       return;
@@ -81,6 +87,12 @@ export function ShippingQuoteWidget(props: ShippingQuoteWidgetProps) {
     } finally {
       setLoading(false);
     }
+  }
+
+  async function calculate(e: Event) {
+    e.preventDefault();
+    const digits = cep().replace(/\D/g, "");
+    await calculateForDigits(digits);
   }
 
   return (
