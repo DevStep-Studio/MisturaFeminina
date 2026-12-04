@@ -1,4 +1,5 @@
-# API nao deve aparecer no Google (a loja e servida em misturafeminina.com.br)
+# noindex da API e aplicado por regra no Cloudflare (Transform Rule "Noindex API");
+# o servidor nao carrega mod_headers, entao este bloco e so reforco.
 <IfModule mod_headers.c>
     Header always set X-Robots-Tag "noindex, nofollow"
 </IfModule>
@@ -28,3 +29,10 @@
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 </IfModule>
+
+# php -- BEGIN cPanel-generated handler, do not edit
+# Set the “ea-php84” package as the default “PHP” programming language.
+<IfModule mime_module>
+  AddHandler application/x-httpd-ea-php84 .php .php8 .phtml
+</IfModule>
+# php -- END cPanel-generated handler, do not edit
