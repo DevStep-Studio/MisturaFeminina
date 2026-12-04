@@ -799,8 +799,8 @@ class DemoStoreSeeder extends Seeder
                 'type' => 'percent',
                 'value' => 10,
                 'min_subtotal_cents' => 5000,
-                'max_uses_per_user' => 3,
-                'first_purchase_only' => false,
+                'max_uses_per_user' => 1,
+                'first_purchase_only' => true,
                 'scope_type' => 'all',
                 'is_active' => true,
             ]
@@ -816,35 +816,7 @@ class DemoStoreSeeder extends Seeder
                 'max_uses_per_user' => 3,
                 'first_purchase_only' => false,
                 'scope_type' => 'all',
-                'is_active' => true,
-            ]
-        );
-
-        Coupon::query()->updateOrCreate(
-            ['code' => 'PRIMEIRACOMPRA'],
-            [
-                'name' => '10% OFF Primeira Compra',
-                'type' => 'percent',
-                'value' => 10,
-                'min_subtotal_cents' => 5000,
-                'max_uses_per_user' => 3,
-                'first_purchase_only' => false,
-                'scope_type' => 'all',
-                'is_active' => true,
-            ]
-        );
-
-        Coupon::query()->updateOrCreate(
-            ['code' => 'PRIMEIRACOMPRA'],
-            [
-                'name' => '10% OFF Primeira Compra',
-                'type' => 'percent',
-                'value' => 10,
-                'min_subtotal_cents' => 5000,
-                'max_uses_per_user' => 3,
-                'first_purchase_only' => false,
-                'scope_type' => 'all',
-                'is_active' => true,
+                'is_active' => false, // substituído por BEMVINDA10 (cupom único divulgado)
             ]
         );
 

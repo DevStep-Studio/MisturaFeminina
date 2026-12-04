@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Domain\Settings\Services\StoreSettingsService;
 use App\Domain\Settings\Support\StoreOffers;
 use App\Models\Coupon;
+use App\Models\ProductVariant;
 use Database\Seeders\DemoStoreSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -28,26 +29,37 @@ test('only one main coupon is advertised, with its real conditions', function ()
     $data = $this->getJson('/api/v1/storefront/bootstrap')->assertOk()->json('data');
 
     expect($data['featured_coupon']['code'])->toBe('BEMVINDA10')
-        ->and($data['featured_coupon']['headline'])->toBe('Use o cupom BEMVINDA10 e ganhe 10% OFF')
+        ->and($data['featured_coupon']['headline'])->toBe('Na sua primeira compra, use o cupom BEMVINDA10 e ganhe 10% OFF')
         ->and($data['featured_coupon']['conditions'])->toContain('Compras a partir de R$ 50,00')
-        ->and($data['featured_coupon']['conditions'])->toContain('Até 3 usos por cliente')
+        ->and($data['featured_coupon']['conditions'])->toContain('Somente na primeira compra')
         ->and($data['settings']['benefits_row'][0]['subtitle'])->toBe('cupom: BEMVINDA10')
         ->and($data['settings']['popup_coupon_code'])->toBe('BEMVINDA10');
 });
 
-test('first purchase wording only appears when the coupon really is first-purchase only', function (): void {
+test('without the first-purchase rule the copy never says "primeira compra"', function (): void {
     Coupon::query()->where('code', 'BEMVINDA10')->update([
-        'first_purchase_only' => true,
-        'max_uses_per_user' => 1,
+        'first_purchase_only' => false,
+        'max_uses_per_user' => 3,
         'ends_at' => '2030-01-31 23:59:00',
     ]);
     offerSettings(['popup_coupon_code' => 'BEMVINDA10']);
 
     $coupon = $this->getJson('/api/v1/storefront/bootstrap')->json('data.featured_coupon');
 
-    expect($coupon['headline'])->toBe('Na sua primeira compra, use o cupom BEMVINDA10 e ganhe 10% OFF')
-        ->and($coupon['conditions'])->toContain('Somente na primeira compra')
+    expect($coupon['headline'])->toBe('Use o cupom BEMVINDA10 e ganhe 10% OFF')
+        ->and($coupon['conditions'])->toContain('Até 3 usos por cliente')
+        ->and($coupon['conditions'])->not->toContain('Somente na primeira compra')
         ->and($coupon['conditions'])->toContain('Válido até 31/01/2030');
+});
+
+test('PRIMEIRACOMPRA is no longer accepted in the cart', function (): void {
+    $variant = ProductVariant::query()->where('is_active', true)->firstOrFail();
+    $token = $this->postJson('/api/v1/cart/items', ['variant_id' => $variant->id, 'quantity' => 20])->headers->get('X-Cart-Token');
+
+    $this->withHeader('X-Cart-Token', $token)
+        ->postJson('/api/v1/cart/coupon', ['code' => 'PRIMEIRACOMPRA'])
+        ->assertStatus(422)
+        ->assertJsonPath('errors.code.0', 'Cupom inválido ou inativo.');
 });
 
 test('an inactive or expired configured coupon is never advertised', function (): void {
