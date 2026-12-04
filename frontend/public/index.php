@@ -359,7 +359,10 @@ $legacyCategoryRedirects = [
     'cabines' => '/categoria/cabines-uv-led',
     'maquinarios-cabines-e-estufas' => '/categoria/cabines-uv-led',
     'motores-lixadeiras' => '/categoria/maquinarios',
-    'luminarias-e-lampadas' => '/categoria/maquinarios',
+    'luminarias-e-lampadas' => '/categoria/luminarias',
+    // Categorias duplicadas unificadas em 04/12/2026 (mesmo conteúdo da categoria destino)
+    'extratores' => '/categoria/cuidados-com-a-pele',
+    'espatulas' => '/categoria/bisturi-espatulas',
     'acessorios-pro' => '/categoria/maquinarios',
     'unhas-e-esmalteria' => '/categoria/acessorios',
     'esmaltes-em-gel' => '/categoria/esmalte-em-gel',
@@ -710,13 +713,18 @@ elseif (preg_match('#^/categoria/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
         exit;
     }
 
-    $catData = mf_cache_get_or_set('cat_v3_' . $slug, function () use ($slug) {
+    $catData = mf_cache_get_or_set('cat_v4_' . $slug, function () use ($slug) {
         $pdo = mf_get_pdo();
         if (!$pdo) return '__DB_UNAVAILABLE__';
         try {
-            $stmt = $pdo->prepare('SELECT id, name, slug, description, seo_title, seo_description FROM categories WHERE slug = ? AND is_active = 1 LIMIT 1');
+            $stmt = $pdo->prepare('SELECT id, parent_id, name, slug, description, seo_title, seo_description FROM categories WHERE slug = ? AND is_active = 1 LIMIT 1');
             $stmt->execute([$slug]);
             $cat = $stmt->fetch();
+            if ($cat && $cat['parent_id'] !== null) {
+                $stmtPar = $pdo->prepare('SELECT name, slug FROM categories WHERE id = ? AND is_active = 1 LIMIT 1');
+                $stmtPar->execute([(int) $cat['parent_id']]);
+                $cat['parent'] = $stmtPar->fetch() ?: null;
+            }
             if (!$cat) {
                 $redir = mf_lookup_slug_redirect($pdo, 'category', $slug);
                 if ($redir) {
@@ -786,14 +794,22 @@ elseif (preg_match('#^/categoria/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
         $seoDescription = 'A categoria solicitada não foi encontrada na Mistura Feminina Cosméticos.';
     } elseif (is_array($catData)) {
         $cName = mf_clean_str($catData['name']);
+        $parentCat = (!empty($catData['parent']) && is_array($catData['parent'])) ? $catData['parent'] : null;
+        $pName = $parentCat ? mf_clean_str($parentCat['name']) : '';
+        // Subcategorias levam o nome do departamento no título/descrição para não duplicar
+        // (ex.: "Acessórios" de Unhas x "Acessórios" de Cílios e Sobrancelhas).
         $seoTitle = !empty($catData['seo_title'])
             ? mf_clean_str($catData['seo_title'])
-            : "{$cName} para Unhas e Beleza | Mistura Feminina Cosméticos";
+            : ($parentCat
+                ? "{$cName} | {$pName} | Mistura Feminina Cosméticos"
+                : "{$cName} para Unhas e Beleza | Mistura Feminina Cosméticos");
         $seoDescription = !empty($catData['seo_description'])
             ? mf_clean_str($catData['seo_description'])
             : (!empty($catData['description'])
                 ? mf_clean_str($catData['description'])
-                : "Compre produtos de {$cName} na Mistura Feminina Cosméticos. As melhores marcas para nail designers com pronta entrega e pagamento facilitado.");
+                : ($parentCat
+                    ? "Compre {$cName} da linha {$pName} na Mistura Feminina Cosméticos. Marcas para profissionais com pronta entrega e pagamento facilitado."
+                    : "Compre produtos de {$cName} na Mistura Feminina Cosméticos. As melhores marcas para nail designers com pronta entrega e pagamento facilitado."));
 
         // Categorias sem produtos ativos ou URLs com filtros facetas ficam noindex, follow (evita Soft 404/thin content)
         if ($hasFilterParams || ((int) ($catData['subtree_products_count'] ?? 1)) === 0) {
@@ -808,6 +824,30 @@ elseif (preg_match('#^/categoria/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
             'url' => $canonicalUrl,
         ];
 
+        $crumbs = [['Início', $baseUrl . '/'], ['Categorias', $baseUrl . '/categorias']];
+        if ($parentCat) {
+            $crumbs[] = [$pName, $baseUrl . '/categoria/' . $parentCat['slug']];
+        }
+        $crumbs[] = [$cName, $canonicalUrl];
+        $crumbItems = [];
+        foreach ($crumbs as $i => [$cLabel, $cUrl]) {
+            $crumbItems[] = ['@type' => 'ListItem', 'position' => $i + 1, 'name' => $cLabel, 'item' => $cUrl];
+        }
+        $schemas[] = [
+            '@context' => 'https://schema.org',
+            '@type' => 'BreadcrumbList',
+            'itemListElement' => $crumbItems,
+        ];
+
+        $subLinksHtml = '';
+        if (!empty($catData['subcategories'])) {
+            $subLis = [];
+            foreach ($catData['subcategories'] as $sc) {
+                $subLis[] = '<li><a href="/categoria/' . htmlspecialchars($sc['slug'], ENT_QUOTES, 'UTF-8') . '">' . htmlspecialchars(mf_clean_str($sc['name']), ENT_QUOTES, 'UTF-8') . '</a></li>';
+            }
+            $subLinksHtml = '<h2>Subcategorias</h2><ul>' . implode('', $subLis) . '</ul>';
+        }
+
         $prodLinksHtml = '';
         if (!empty($catData['products'])) {
             $lis = [];
@@ -821,9 +861,12 @@ elseif (preg_match('#^/categoria/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
             $prodLinksHtml = '<ul>' . implode('', $lis) . '</ul>';
         }
         $semanticBody = '<article style="max-width:860px;margin:30px auto;padding:24px;font-family:sans-serif;color:#18181b;line-height:1.6;">'
-            . '<nav aria-label="Navegação Estrutural"><a href="/">Início</a> &gt; <a href="/categorias">Categorias</a> &gt; <span>' . htmlspecialchars($cName, ENT_QUOTES, 'UTF-8') . '</span></nav>'
+            . '<nav aria-label="Navegação Estrutural"><a href="/">Início</a> &gt; <a href="/categorias">Categorias</a> &gt; '
+            . ($parentCat ? '<a href="/categoria/' . htmlspecialchars($parentCat['slug'], ENT_QUOTES, 'UTF-8') . '">' . htmlspecialchars($pName, ENT_QUOTES, 'UTF-8') . '</a> &gt; ' : '')
+            . '<span>' . htmlspecialchars($cName, ENT_QUOTES, 'UTF-8') . '</span></nav>'
             . '<h1>' . htmlspecialchars($cName, ENT_QUOTES, 'UTF-8') . '</h1>'
             . '<p>' . htmlspecialchars($seoDescription, ENT_QUOTES, 'UTF-8') . '</p>'
+            . $subLinksHtml
             . $prodLinksHtml
             . '</article>';
     }
