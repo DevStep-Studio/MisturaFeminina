@@ -967,10 +967,60 @@ elseif (preg_match('#^/guia/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
                 'name' => $brandName,
             ],
         ];
+        // Conteúdo completo do guia (gerado no build a partir de nailGuidesData.ts).
+        $raw = @file_get_contents(__DIR__ . '/seo-guides.json');
+        $guideFull = $raw ? (json_decode($raw, true) ?: []) : [];
+        $full = $guideFull[$guideSlug] ?? null;
+        $esc = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+        $bodyHtml = '<p>' . $esc($g['desc']) . '</p>';
+        if ($full) {
+            if (!empty($full['dateModified'])) {
+                $schemas[count($schemas) - 1]['dateModified'] = $full['dateModified'];
+            }
+            if (!empty($full['image'])) {
+                $schemas[count($schemas) - 1]['image'] = $baseUrl . $full['image'];
+            }
+            // Conteúdo editorial nosso (repo); remove só atributos de estilo/classe.
+            $content = preg_replace('/\s(class|style)="[^"]*"/', '', (string) $full['contentHtml']);
+            $content = preg_replace('#<(script|style|iframe)\b[^>]*>.*?</\1>#is', '', $content);
+            $bodyHtml = '<p>' . $esc($full['subtitle'] ?? $g['desc']) . '</p>' . $content;
+            if (!empty($full['faqs'])) {
+                $bodyHtml .= '<h2>Perguntas frequentes</h2>';
+                $faqEntities = [];
+                foreach ($full['faqs'] as $faq) {
+                    $bodyHtml .= '<h3>' . $esc($faq['question']) . '</h3><p>' . $esc($faq['answer']) . '</p>';
+                    $faqEntities[] = [
+                        '@type' => 'Question',
+                        'name' => $faq['question'],
+                        'acceptedAnswer' => ['@type' => 'Answer', 'text' => $faq['answer']],
+                    ];
+                }
+                $schemas[] = ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => $faqEntities];
+            }
+            $links = [];
+            foreach ($full['relatedProducts'] ?? [] as $rp) {
+                $links[] = '<li><a href="/produto/' . $esc($rp['slug']) . '">' . $esc($rp['name']) . '</a></li>';
+            }
+            foreach ($full['relatedCategories'] ?? [] as $rc) {
+                $links[] = '<li><a href="/categoria/' . $esc($rc['slug']) . '">' . $esc($rc['name']) . '</a></li>';
+            }
+            if ($links) {
+                $bodyHtml .= '<h2>Produtos e categorias citados</h2><ul>' . implode('', $links) . '</ul>';
+            }
+        }
+        $schemas[] = [
+            '@context' => 'https://schema.org',
+            '@type' => 'BreadcrumbList',
+            'itemListElement' => [
+                ['@type' => 'ListItem', 'position' => 1, 'name' => 'Início', 'item' => $baseUrl . '/'],
+                ['@type' => 'ListItem', 'position' => 2, 'name' => 'Guia da Manicure', 'item' => $baseUrl . '/guia'],
+                ['@type' => 'ListItem', 'position' => 3, 'name' => $full['title'] ?? $g['title'], 'item' => $canonicalUrl],
+            ],
+        ];
         $semanticBody = '<article style="max-width:860px;margin:30px auto;padding:24px;font-family:sans-serif;color:#18181b;line-height:1.6;">'
             . '<nav aria-label="Navegação Estrutural"><a href="/">Início</a> &gt; <a href="/guia">Guia da Manicure</a></nav>'
-            . '<h1>' . htmlspecialchars($g['title'], ENT_QUOTES, 'UTF-8') . '</h1>'
-            . '<p>' . htmlspecialchars($g['desc'], ENT_QUOTES, 'UTF-8') . '</p>'
+            . '<h1>' . $esc($full['title'] ?? $g['title']) . '</h1>'
+            . $bodyHtml
             . '</article>';
     } else {
         $httpStatus = 404;

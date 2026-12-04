@@ -147,7 +147,7 @@ export const NAIL_GUIDES: NailGuideArticle[] = [
     relatedCategories: [
       { name: "Alongamento de Unhas", slug: "alongamento-unhas" },
       { name: "Géis para Unhas", slug: "gel" },
-      { name: "Moldes F1 Dual Form", slug: "molde-f1" },
+      { name: "Moldes para Unha", slug: "moldes-para-unha" },
       { name: "Lixas e Niveladores", slug: "lixas" },
     ],
   },
@@ -205,14 +205,14 @@ export const NAIL_GUIDES: NailGuideArticle[] = [
     ],
     relatedProducts: [
       {
-        name: "Esmalte em Gel Alta Duração 15ml",
-        slug: "esmalte-em-gel-alta-duracao-15ml",
+        name: "Top Coat Any Lovy 9 g",
+        slug: "top-coat-any-lovy-9-g",
         badge: "Destaque",
-        description: "Pigmentação uniforme com secagem rápida em cabines LED/UV.",
+        description: "Finalização espelhada que sela a esmaltação em gel na cabine LED/UV.",
       },
       {
         name: "Lixa Buff e Mini Buff Bloco Polidor",
-        slug: "lixa-buff",
+        slug: "lixa-buff-bella-rosa-100180",
         badge: "Acabamento",
         description: "Nivelamento delicado para garantir a fixação da base sem ranhuras profundas.",
       },
@@ -281,7 +281,7 @@ export const NAIL_GUIDES: NailGuideArticle[] = [
     relatedProducts: [
       {
         name: "Lixa OPI 100/180 (Banana, Caixão e Reta)",
-        slug: "lixa-opi-100-180",
+        slug: "lixa-opi-caixao-100-180",
         badge: "Padrão Ouro",
         description: "Abrasividade precisa para desbaste e nivelamento de unhas em gel.",
       },
@@ -355,19 +355,19 @@ export const NAIL_GUIDES: NailGuideArticle[] = [
     relatedProducts: [
       {
         name: "Alicate de Cutícula Mundial Classic 522",
-        slug: "alicate-cuticula-mundial-522",
+        slug: "alicate-de-cuticula-mundial-522",
         badge: "Tradicional",
         description: "Aço carbono niquelado com corte preciso e mola resistente.",
       },
       {
         name: "Espátula para Cutícula em Inox",
-        slug: "espatula-cuticula-inox",
+        slug: "espatula-para-cuticula-em-inox",
         badge: "Indispensável",
         description: "Ponta chanfrada e raspador para afastamento seguro da cutícula.",
       },
       {
         name: "Palitos para Unhas com Ponta e Chanfro",
-        slug: "palitos-unhas-inoven",
+        slug: "palito-para-unhas-inoven-com-100-unidades-ponta-e-chanfro",
         badge: "Higiene",
         description: "Descartáveis de madeira de alta qualidade para contorno e limpeza de esmalte.",
       },

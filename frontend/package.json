@@ -9,7 +9,8 @@
   "scripts": {
     "dev": "vite --port 3000 --strictPort",
     "typecheck": "tsc --noEmit",
-    "build": "vite build && npm run typecheck",
+    "build": "npm run seo:guides && vite build && npm run typecheck",
+    "seo:guides": "node --experimental-strip-types --no-warnings scripts/export-guides-seo.mjs",
     "preview": "vite preview --port 3000 --strictPort",
     "test": "vitest run",
     "test:ui": "playwright test --ui",
