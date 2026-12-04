@@ -488,6 +488,28 @@ class AdminCatalogController extends Controller
         return response()->json(['data' => $product->fresh('variants')]);
     }
 
+    /** Junta produtos simples repetidos neste produto como variações (ver ProductMergeService). */
+    public function mergeProducts(Request $request, int $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'attribute_name' => ['required', 'string', 'max:60'],
+            'name' => ['nullable', 'string', 'max:200'],
+            'options' => ['required', 'array', 'min:2', 'max:30'],
+            'options.*.product_id' => ['required', 'integer'],
+            'options.*.value' => ['required', 'string', 'max:80'],
+        ]);
+        $target = Product::query()->findOrFail($id);
+        $before = ['name' => $target->name, 'merged_product_ids' => array_column($validated['options'], 'product_id')];
+        $merged = app(\App\Domain\Catalog\Services\ProductMergeService::class)
+            ->merge($target, $validated['attribute_name'], $validated['options'], $validated['name'] ?? null);
+        $this->audit->record('catalog.products_merged', $request->user(), 'product', $target->id, $before, [
+            'name' => $merged->name,
+            'variants' => $merged->variants->pluck('name', 'sku')->all(),
+        ], $request);
+
+        return response()->json(['data' => $merged]);
+    }
+
     public function destroyProduct(Request $request, int $id): JsonResponse
     {
         $product = Product::query()->findOrFail($id);

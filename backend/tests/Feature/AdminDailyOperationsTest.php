@@ -146,3 +146,48 @@ test('Atualização de peso não mexe em preço nem estoque', function (): void 
     $other = ProductVariant::query()->where('product_id', '!=', $product->id)->firstOrFail();
     $this->patchJson("/api/v1/admin/products/{$product->id}/weights", ['variants' => [['id' => $other->id, 'weight_grams' => 10]]])->assertStatus(422);
 });
+
+test('Juntar produtos repetidos vira um produto com variação, sem perder preço, estoque nem link', function (): void {
+    $mk = function (string $name, int $price, int $stock) {
+        $p = Product::query()->create([
+            'name' => $name, 'slug' => \Illuminate\Support\Str::slug($name), 'sku' => 'MRG-'.\Illuminate\Support\Str::upper(\Illuminate\Support\Str::random(5)),
+            'product_type' => \App\Domain\Shared\Enums\ProductType::Simple, 'price_cents' => $price, 'weight_grams' => 15, 'is_active' => true,
+        ]);
+        $p->variants()->create(['sku' => $p->sku, 'name' => 'Padrão', 'price_cents' => $price, 'stock_qty' => $stock, 'is_active' => true, 'is_default' => true]);
+        $p->images()->create(['disk' => 'public', 'path' => '/storage/products/'.$p->slug.'.jpg', 'sort_order' => 0, 'is_primary' => true]);
+
+        return $p->fresh('variants');
+    };
+    $a = $mk('Lixa Teste Caixão', 199, 30);
+    $b = $mk('Lixa Teste Quadrada', 199, 12);
+    $c = $mk('Lixa Teste Banana', 250, 7);
+    $bVariant = $b->variants->first();
+
+    $this->actingAs($this->admin);
+    $this->postJson("/api/v1/admin/products/{$a->id}/merge", [
+        'attribute_name' => 'Formato',
+        'name' => 'Lixa Teste 100/180',
+        'options' => [
+            ['product_id' => $a->id, 'value' => 'Caixão'],
+            ['product_id' => $b->id, 'value' => 'Quadrada'],
+            ['product_id' => $c->id, 'value' => 'Banana'],
+        ],
+    ])->assertOk();
+
+    $a->refresh();
+    expect($a->name)->toBe('Lixa Teste 100/180');
+    expect($a->has_variants)->toBeTrue();
+    expect($a->variants()->count())->toBe(3);
+    expect($a->images()->count())->toBe(3);
+    $bVariant->refresh();
+    expect($bVariant->product_id)->toBe($a->id);
+    expect($bVariant->stock_qty)->toBe(12);
+    expect($bVariant->name)->toBe('Quadrada');
+    expect((int) $a->variants()->where('name', 'Banana')->value('price_cents'))->toBe(250);
+    expect(Product::query()->find($b->id))->toBeNull();
+    expect(Product::withTrashed()->find($b->id))->not->toBeNull();
+
+    $this->getJson('/api/v1/catalog/products/'.$b->slug)->assertJsonPath('redirect_to', fn ($v) => true);
+    expect(\App\Models\SlugRedirect::query()->where('old_slug', $b->slug)->value('new_slug'))->toBe($a->slug);
+    $this->getJson('/api/v1/catalog/products/'.$a->slug)->assertOk()->assertJsonCount(3, 'data.variants');
+});
