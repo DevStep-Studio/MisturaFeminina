@@ -412,7 +412,8 @@ export function StoreFooter() {
       </div>
 
       {/* Sub-Footer / Copyright */}
-      <div class="border-t border-white/10 bg-[#7c3f87] px-4 py-5 text-xs text-white/90 sm:px-6">
+      {/* No celular, reserva espaço para a barra inferior fixa (MobileBottomNav) não cobrir CNPJ/endereço. */}
+      <div class="border-t border-white/10 bg-[#7c3f87] px-4 pt-5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] text-xs text-white/90 sm:px-6 md:pb-5">
         <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2.5 text-center sm:flex-row sm:text-left">
           <p>
             {settings().company_legal_name ||
