@@ -1014,12 +1014,16 @@ function CheckoutPage() {
                     </Show>
                     <div class="flex justify-between text-zinc-700">
                       <dt>
-                        Frete ({c().shipping_quote?.service_name || "Padrão"})
+                        {c().shipping_quote
+                          ? `Frete (${c().shipping_quote?.service_name || "Padrão"})`
+                          : "Frete"}
                       </dt>
                       <dd>
-                        {c().shipping_cents === 0
-                          ? "Grátis"
-                          : formatCents(c().shipping_cents)}
+                        {!c().shipping_quote
+                          ? "Informe o CEP"
+                          : c().shipping_cents === 0
+                            ? "Grátis"
+                            : formatCents(c().shipping_cents)}
                       </dd>
                     </div>
                     <Show when={c().regional_free_shipping}>
