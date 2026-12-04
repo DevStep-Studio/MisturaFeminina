@@ -258,6 +258,38 @@ describe("Optional Variations Domain Matrix Helpers", () => {
     expect(dupInit.rows[0]?.cost_cents).toBe(6000);
   });
 
+  it("não herda preço quando a variação tem preço próprio, mesmo com flag legada inherits_price=true", () => {
+    const product: AdminProductRow = {
+      id: 218,
+      name: "Espátula Inox para Autoclave",
+      slug: "espatula-inox",
+      sku: "ESP-INOX",
+      price_cents: 999,
+      promo_price_cents: null,
+      weight_grams: 50,
+      short_description: null,
+      description: null,
+      brand_id: 1,
+      is_featured: false,
+      is_new_arrival: false,
+      has_variants: true,
+      product_type: "variable",
+      is_active: true,
+      variants: [
+        { id: 1, sku: "ESP-UN", name: "Unidade", price_cents: 999, inherits_price: true, stock_qty: 5, reserved_qty: 0 },
+        { id: 2, sku: "ESP-KIT", name: "Kit", price_cents: 3700, inherits_price: true, promo_price_cents: 3500, inherits_promo_price: true, stock_qty: 5, reserved_qty: 0 },
+      ],
+    } as AdminProductRow;
+    const init = reconstructInitialVariationState(product, false);
+    const kit = init.rows.find((r) => r.sku === "ESP-KIT")!;
+    expect(kit.inherits_price).toBe(false);
+    expect(kit.price_cents).toBe(3700);
+    expect(kit.inherits_promo_price).toBe(false);
+    expect(kit.promo_price_cents).toBe(3500);
+    const unit = init.rows.find((r) => r.sku === "ESP-UN")!;
+    expect(unit.inherits_price).toBe(true);
+  });
+
   it("preserves variation photos, distinguishes custom vs inherited images and builds persistence payload accurately", () => {
     const rawProduct: AdminProductRow = {
       id: 200,

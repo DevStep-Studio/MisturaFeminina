@@ -603,10 +603,15 @@ export function reconstructInitialVariationState(product: AdminProductRow | null
       color_family: v.color_family || "",
       color_hex: v.color_hex || "",
       price_cents: v.price_cents ?? product.price_cents,
-      inherits_price: v.inherits_price ?? v.price_cents === product.price_cents,
+      // A migração de 27/11 marcou todas as variações como herdeiras; uma variação
+      // com preço diferente do produto nunca herda, senão salvar apagaria o preço dela.
+      inherits_price:
+        (v.inherits_price ?? true) &&
+        (v.price_cents == null || v.price_cents === product.price_cents),
       promo_price_cents: v.promo_price_cents ?? null,
       inherits_promo_price:
-        v.inherits_promo_price ?? (v.promo_price_cents ?? null) === (product.promo_price_cents ?? null),
+        (v.inherits_promo_price ?? true) &&
+        (v.promo_price_cents ?? null) === (product.promo_price_cents ?? null),
       cost_cents: v.cost_cents ?? null,
       stock_qty: isDuplicate ? 0 : (v.stock_qty ?? 0),
       reserved_qty: isDuplicate ? 0 : (v.reserved_qty ?? 0),
