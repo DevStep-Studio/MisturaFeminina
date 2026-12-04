@@ -31,7 +31,10 @@ import {
   promoReopenDelay,
 } from "../popupScheduler";
 
-const FIRST_OPEN_DELAY_MS = 700;
+/** Dá tempo de a cliente ver a loja antes do popup aparecer. */
+const FIRST_OPEN_DELAY_MS = 12_000;
+/** Páginas de compra/conta: o popup nunca interrompe aqui. */
+const BLOCKED_PATHS = /^\/(produto|carrinho|checkout|pedido|minha-conta|conta|login|cadastro|entrar)(\/|$)/;
 
 function getResponsivePageSize(): number {
   if (typeof window === "undefined") return 3;
@@ -117,6 +120,10 @@ export function PromoPopup() {
       // Nunca empilha com o modal da newsletter: tenta de novo mais tarde.
       if (newsletterModalOpen()) {
         scheduleOpen(PROMO_REOPEN_MS);
+        return;
+      }
+      if (typeof location !== "undefined" && BLOCKED_PATHS.test(location.pathname)) {
+        scheduleOpen(FIRST_OPEN_DELAY_MS);
         return;
       }
       const remaining = promoReopenDelay();

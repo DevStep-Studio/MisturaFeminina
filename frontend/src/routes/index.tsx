@@ -1051,21 +1051,23 @@ function StorefrontHomePage() {
               return (
                 <section
                   aria-label="Diferenciais da loja"
-                  class="mf-scroll-reveal bg-white py-7 sm:py-8"
+                  class="mf-scroll-reveal bg-white py-3 sm:py-8"
                 >
-                  <div class="mx-auto grid max-w-[1440px] grid-cols-2 gap-x-4 gap-y-5 px-4 sm:grid-cols-3 lg:grid-cols-5">
+                  <div class="mx-auto flex max-w-[1440px] snap-x gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:grid sm:grid-cols-3 sm:gap-x-4 sm:gap-y-5 sm:overflow-visible lg:grid-cols-5">
                     <For each={settings().benefits_row}>
                       {(item) => (
-                        <div class="flex flex-col items-center text-center last:col-span-2 sm:last:col-span-1">
-                          <div class="mb-2 flex items-center justify-center">
+                        <div class="flex min-w-[148px] shrink-0 snap-start items-center gap-2.5 rounded-xl border border-[#EFE3F3] px-3 py-2.5 text-left sm:min-w-0 sm:flex-col sm:gap-0 sm:border-0 sm:p-0 sm:text-center">
+                          <div class="flex shrink-0 items-center justify-center sm:mb-2">
                             {renderBenefitIcon(item.icon)}
                           </div>
-                          <p class="text-[13.5px] font-extrabold leading-snug text-[#2F0572]">
-                            {item.title}
-                          </p>
-                          <p class="mt-0.5 text-[12.5px] font-normal leading-snug text-[#2F0572]">
-                            {item.subtitle}
-                          </p>
+                          <div class="min-w-0">
+                            <p class="whitespace-nowrap text-[13px] font-extrabold leading-snug text-[#2F0572] sm:whitespace-normal sm:text-[13.5px]">
+                              {item.title}
+                            </p>
+                            <p class="mt-0.5 whitespace-nowrap text-[12px] font-normal leading-snug text-[#4A2A6B] sm:whitespace-normal sm:text-[12.5px] sm:text-[#2F0572]">
+                              {item.subtitle}
+                            </p>
+                          </div>
                         </div>
                       )}
                     </For>

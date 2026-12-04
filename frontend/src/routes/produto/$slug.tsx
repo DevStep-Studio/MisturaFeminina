@@ -827,7 +827,7 @@ function ProductDetailPage() {
       />
       <Show when={product.loading}>
         <div class="mx-auto max-w-7xl px-4 py-8">
-          <div class="grid gap-8 lg:grid-cols-12">
+          <div class="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-12">
             <div class="aspect-square animate-pulse rounded-2xl bg-zinc-100 lg:col-span-7" />
             <div class="space-y-4 lg:col-span-5">
               <div class="h-8 w-2/3 animate-pulse rounded bg-zinc-100" />
@@ -985,7 +985,7 @@ function ProductDetailPage() {
                   <span class="font-medium text-[#2E0C49]">{p().name}</span>
                 </nav>
 
-                <div class="grid gap-8 lg:grid-cols-12 lg:items-start">
+                <div class="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-12 lg:items-start">
                   {/* Gallery: vertical thumbnails left + large main image right */}
                   <div class="lg:col-span-7">
                     <div class="flex flex-col-reverse gap-3 sm:flex-row sm:gap-4">

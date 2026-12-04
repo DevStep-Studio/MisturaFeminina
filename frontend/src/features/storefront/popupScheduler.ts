@@ -1,7 +1,7 @@
 import { createSignal } from "solid-js";
 
-/** Após fechar o popup de ofertas, ele só volta depois deste intervalo. */
-export const PROMO_REOPEN_MS = 5 * 60 * 1000;
+/** Após fechar o popup de ofertas, ele só volta depois deste intervalo (24h). */
+export const PROMO_REOPEN_MS = 24 * 60 * 60 * 1000;
 /** Quem fecha o modal da newsletter sem se cadastrar só o vê de novo depois disto. */
 export const NEWSLETTER_SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
 

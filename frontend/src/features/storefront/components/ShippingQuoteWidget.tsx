@@ -76,7 +76,11 @@ export function ShippingQuoteWidget(props: ShippingQuoteWidgetProps) {
       if (cep().replace(/\D/g, "") !== digits) return;
       setQuotes(res.data.options ?? []);
       setQueriedCep(res.data.cep ?? digits);
-      setNotice(res.data.notice ?? null);
+      // Aviso técnico de configuração não é útil para a cliente.
+      const cleanNotice = (res.data.notice ?? "")
+        .replace(/\s*Nenhuma transportadora online está configurada\.?/i, "")
+        .trim();
+      setNotice(cleanNotice || null);
       setRegionalFreeShipping(res.data.regional_free_shipping ?? null);
     } catch (err) {
       setError(
@@ -269,13 +273,18 @@ export function ShippingQuoteWidget(props: ShippingQuoteWidgetProps) {
                 setQuotes([]);
               }}
               placeholder="Informe seu cep"
-              class="min-w-0 flex-1 bg-transparent text-xs text-[#2E0C49] placeholder:text-zinc-500 focus:outline-none"
+              autocomplete="postal-code"
+              enterkeyhint="go"
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void calculate(e);
+              }}
+              class="min-w-0 flex-1 bg-transparent text-base text-[#2E0C49] sm:text-xs placeholder:text-zinc-500 focus:outline-none"
             />
             <button
               type="button"
               onClick={(e) => void calculate(e)}
               disabled={loading()}
-              class="shrink-0 rounded-md bg-[#93509e] px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-white transition hover:bg-[#7c3f87] disabled:opacity-60"
+              class="shrink-0 rounded-md bg-[#93509e] px-3 py-2 text-[11px] font-extrabold uppercase tracking-wider text-white transition hover:bg-[#7c3f87] disabled:opacity-60"
             >
               {loading() ? "..." : "CALCULAR"}
             </button>

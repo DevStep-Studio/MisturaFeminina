@@ -1,13 +1,19 @@
 import { Show } from "solid-js";
+import { useLocation } from "@tanstack/solid-router";
 import Headset from "lucide-solid/icons/headset";
 import { selfServiceStore } from "../selfServiceSupport";
 
 export function SelfServiceFloatingTrigger() {
   const isOpen = () => selfServiceStore.isOpen();
+  const location = useLocation();
+  // Na página de produto há a barra fixa de compra: sobe o botão para não cobrir o "Comprar".
+  const onProduct = () => location().pathname.startsWith("/produto/");
 
   return (
     <Show when={!isOpen()}>
-      <div class="fixed bottom-20 right-4 z-40 md:bottom-6 md:right-6">
+      <div
+        class={`fixed right-4 z-40 md:right-6 ${onProduct() ? "bottom-[136px] md:bottom-24" : "bottom-20 md:bottom-6"}`}
+      >
         <button
           type="button"
           onClick={() => selfServiceStore.open()}

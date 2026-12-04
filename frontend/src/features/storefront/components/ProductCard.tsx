@@ -200,7 +200,7 @@ export function ProductCard(props: {
               <Link
                 to="/produto/$slug"
                 params={{ slug: props.product.slug }}
-                class="group/notify mt-3 inline-flex h-[34px] w-full items-center justify-center gap-1.5 rounded-lg border border-[#93509e] bg-white px-2 text-[11px] font-semibold whitespace-nowrap tracking-tight text-[#93509e] transition-all duration-300 ease-out hover:bg-[#93509e] hover:text-white"
+                class="group/notify mt-3 inline-flex h-11 sm:h-[34px] w-full items-center justify-center gap-1.5 rounded-lg border border-[#93509e] bg-white px-2 text-[11px] font-semibold whitespace-nowrap tracking-tight text-[#93509e] transition-all duration-300 ease-out hover:bg-[#93509e] hover:text-white"
               >
                 <Bell
                   class="h-3.5 w-3.5 shrink-0 transition-transform duration-300 group-hover/notify:-rotate-12 group-hover/notify:scale-110"
@@ -354,7 +354,7 @@ export function ProductCard(props: {
                 <Link
                   to="/produto/$slug"
                   params={{ slug: props.product.slug }}
-                  class="mf-btn-buy inline-flex h-[35px] sm:h-[37px] w-full items-center justify-center rounded-lg px-2 sm:px-4 text-[12px] sm:text-[13px] font-bold whitespace-nowrap"
+                  class="mf-btn-buy inline-flex h-11 sm:h-[37px] w-full items-center justify-center rounded-lg px-2 sm:px-4 text-[12px] sm:text-[13px] font-bold whitespace-nowrap"
                 >
                   {isWholesaleSelected()
                     ? "Ver Opções de Atacado"
@@ -366,7 +366,7 @@ export function ProductCard(props: {
                 type="button"
                 disabled={adding()}
                 onClick={() => void handleQuickBuy()}
-                class="mf-btn-buy inline-flex h-[35px] sm:h-[37px] w-full items-center justify-center rounded-lg px-2 sm:px-3 text-[12px] sm:text-[13px] font-bold disabled:opacity-60 whitespace-nowrap"
+                class="mf-btn-buy inline-flex h-11 sm:h-[37px] w-full items-center justify-center rounded-lg px-2 sm:px-3 text-[12px] sm:text-[13px] font-bold disabled:opacity-60 whitespace-nowrap"
               >
                 {adding()
                   ? "Adicionando…"
@@ -384,7 +384,7 @@ export function ProductCard(props: {
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
-                class="mf-btn-whats mt-2 flex h-[30px] sm:h-[32px] w-full items-center justify-center gap-1 sm:gap-1.5 rounded-lg px-2 text-[10.5px] sm:px-3 sm:text-[11.5px] font-medium"
+                class="mf-btn-whats mt-2 flex h-10 sm:h-[32px] w-full items-center justify-center gap-1 sm:gap-1.5 rounded-lg px-2 text-[10.5px] sm:px-3 sm:text-[11.5px] font-medium"
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -404,7 +404,7 @@ export function ProductCard(props: {
               type="button"
               onClick={() => toggleComparatorProduct(props.product)}
               aria-pressed={isProductInComparator(props.product.id)}
-              class={`mt-1.5 flex h-[28px] sm:h-[30px] w-full items-center justify-center gap-1 sm:gap-1.5 rounded-lg border px-2 text-[10.5px] sm:text-[11px] font-semibold transition-colors ${
+              class={`mt-1.5 flex h-9 sm:h-[30px] w-full items-center justify-center gap-1 sm:gap-1.5 rounded-lg border px-2 text-[10.5px] sm:text-[11px] font-semibold transition-colors ${
                 isProductInComparator(props.product.id)
                   ? "border-[#93509e] bg-[#F5ECF7] text-[#93509e]"
                   : "border-zinc-200 bg-white text-zinc-600 hover:border-[#93509e] hover:text-[#93509e]"

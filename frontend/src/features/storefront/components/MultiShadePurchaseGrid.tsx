@@ -5,7 +5,7 @@ import Minus from "lucide-solid/icons/minus";
 import Plus from "lucide-solid/icons/plus";
 import Search from "lucide-solid/icons/search";
 import ShoppingCart from "lucide-solid/icons/shopping-cart";
-import { formatCents } from "@/lib/format";
+import { assetUrl, formatCents } from "@/lib/format";
 import { computeWholesaleUnitPrice, type WholesaleTier } from "../wholesale";
 import type { ProductVariantData } from "../types";
 
@@ -347,7 +347,7 @@ export function MultiShadePurchaseGrid(props: MultiShadePurchaseGridProps) {
                       when={variant.color_hex}
                       fallback={
                         <img
-                          src={thumb()}
+                          src={assetUrl(thumb())}
                           alt={variant.name}
                           class="h-full w-full object-contain"
                           loading="lazy"

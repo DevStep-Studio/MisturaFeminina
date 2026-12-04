@@ -242,7 +242,7 @@ class ShippingQuoteService
         }
 
         $notice = $fallbackUsed
-            ? 'Tarifa calculada pelas modalidades cadastradas pela loja. Nenhuma transportadora online está configurada.'
+            ? 'Valores e prazos estimados pela loja para o seu CEP.'
             : null;
 
         return [

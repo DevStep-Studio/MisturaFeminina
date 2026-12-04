@@ -277,3 +277,12 @@ body {
     transition: none;
   }
 }
+
+/* Celular: campos com < 16px fazem o iPhone dar zoom ao focar. */
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
