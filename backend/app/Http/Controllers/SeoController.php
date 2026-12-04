@@ -216,7 +216,7 @@ class SeoController extends Controller
         $md[] = '';
         $md[] = '> Loja online oficial de cosméticos, produtos de beleza, maquiagem, esmaltaria e cuidados pessoais no Brasil.';
         $md[] = '';
-        $md[] = 'A Mistura Feminina Cosméticos é um e-commerce brasileiro especializado em cosméticos, maquiagem, esmaltes em gel, produtos profissionais para unhas, cuidados faciais (skincare), cronograma capilar e acessórios de beleza. Oferece envio para todo o território nacional, parcelamento em até 6x sem juros e pagamento via Pix com desconto.';
+        $md[] = 'A Mistura Feminina Cosméticos é um e-commerce brasileiro especializado em cosméticos, maquiagem, esmaltes em gel, produtos profissionais para unhas, cuidados faciais (skincare), cronograma capilar e acessórios de beleza. Oferece envio para todo o território nacional, pagamento via Pix, cartão de crédito ou boleto.';
         $md[] = '';
         $md[] = '## Catálogo e Seções Principais';
         $md[] = '- [Página Inicial]('.$base.'/): Vitrines, ofertas da semana, cupons de desconto e produtos em destaque.';

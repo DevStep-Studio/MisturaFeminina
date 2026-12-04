@@ -151,7 +151,7 @@ export const SELF_SERVICE_TOPICS: SupportTopic[] = [
       {
         id: "formas-pagamento-aceitas",
         question: "Quais são as formas de pagamento disponíveis na loja?",
-        shortAnswer: "Aceitamos Pix com aprovação imediata, Cartão de Crédito em até 12x e Boleto bancário.",
+        shortAnswer: "Aceitamos Pix com aprovação imediata, cartão de crédito (à vista) e boleto bancário.",
         fullAnswer:
           "Oferecemos opções modernas e seguras para sua comodidade na hora de pagar:",
         bullets: [
@@ -181,9 +181,9 @@ export const SELF_SERVICE_TOPICS: SupportTopic[] = [
       {
         id: "parcelamento-sem-juros",
         question: "Posso parcelar minhas compras no cartão de crédito?",
-        shortAnswer: "Sim! Parcelamos em até 12 vezes no cartão, com parcelas sem juros conforme as condições da promoção vigente.",
+        shortAnswer: "No momento o cartão de crédito é cobrado à vista (1x). Se preferir, pague com Pix (aprovação imediata) ou boleto.",
         fullAnswer:
-          "Na página de cada produto e no checkout você pode simular a quantidade de parcelas e o valor de cada mensalidade. As opções de parcelas disponíveis aparecem detalhadas antes da confirmação do pedido.",
+          "Quando houver parcelamento disponível, ele aparecerá na página do produto e no checkout, antes da confirmação do pedido. Hoje o pagamento no cartão é feito em uma única parcela.",
         keywords: ["parcelar", "quantas vezes", "sem juros", "juros", "cartão de crédito parcelado"]
       },
       {

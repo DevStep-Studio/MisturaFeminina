@@ -49,7 +49,7 @@ class StoreSettingsService
                 'Parcelamento em 6x s/juros',
             ],
             'benefits_row' => [
-                ['icon' => 'credit-card', 'title' => 'Parcelamento', 'subtitle' => 'Em até 6x sem juros'],
+                ['icon' => 'credit-card', 'title' => 'Pagamento', 'subtitle' => 'Pix, boleto ou cartão'],
                 ['icon' => 'truck', 'title' => 'Envios', 'subtitle' => 'Enviamos para todo Brasil'],
                 ['icon' => 'message-circle', 'title' => 'Atendimento', 'subtitle' => 'via WhatsApp'],
                 ['icon' => 'shield-check', 'title' => 'Site 100% Seguro', 'subtitle' => 'Selo de segurança'],

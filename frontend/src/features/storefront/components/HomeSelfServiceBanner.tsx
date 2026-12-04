@@ -107,7 +107,7 @@ export function HomeSelfServiceBanner() {
                     Pagamentos
                   </p>
                   <p class="mt-0.5 text-xs text-zinc-500 leading-snug truncate">
-                    Pix, cartão e até 6x
+                    Pix, cartão ou boleto
                   </p>
                 </div>
               </div>
