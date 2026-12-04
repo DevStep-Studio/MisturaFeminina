@@ -8,6 +8,7 @@ import Minus from "lucide-solid/icons/minus";
 import Plus from "lucide-solid/icons/plus";
 import ShoppingCart from "lucide-solid/icons/shopping-cart";
 import Trash2 from "lucide-solid/icons/trash";
+import { ReplenishmentSuggestions } from "../features/storefront/components/ReplenishmentSuggestions";
 import { StoreShell } from "@/features/storefront/components/StoreShell";
 import { VariantRestockModal } from "@/features/storefront/components/VariantRestockModal";
 import { LoadingState } from "@/components/feedback/loading-state";
@@ -703,6 +704,12 @@ function MinhaReposicaoPage() {
             </div>
           </Show>
         </Show>
+        <ReplenishmentSuggestions
+          productSlugs={[
+            ...replenishmentStore.guestItems().map((i) => i.product_slug),
+            ...(activeList()?.items ?? []).map((i) => i.product_slug),
+          ]}
+        />
       </div>
 
       <VariantRestockModal

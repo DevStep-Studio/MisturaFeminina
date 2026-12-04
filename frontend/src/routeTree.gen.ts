@@ -29,6 +29,7 @@ import { Route as MarcasRouteImport } from './routes/marcas'
 import { Route as MinhaContaRouteImport } from './routes/minha-conta'
 import { Route as MinhaReposicaoRouteImport } from './routes/minha-reposicao'
 import { Route as NovidadesRouteImport } from './routes/novidades'
+import { Route as ProfissionaisRouteImport } from './routes/profissionais'
 import { Route as PromocoesRouteImport } from './routes/promocoes'
 import { Route as RastrearPedidoRouteImport } from './routes/rastrear-pedido'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
@@ -153,6 +154,11 @@ const MinhaReposicaoRoute = MinhaReposicaoRouteImport.update({
 const NovidadesRoute = NovidadesRouteImport.update({
   id: '/novidades',
   path: '/novidades',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProfissionaisRoute = ProfissionaisRouteImport.update({
+  id: '/profissionais',
+  path: '/profissionais',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PromocoesRoute = PromocoesRouteImport.update({
@@ -319,6 +325,7 @@ export interface FileRoutesByFullPath {
   '/minha-conta': typeof MinhaContaRoute
   '/minha-reposicao': typeof MinhaReposicaoRoute
   '/novidades': typeof NovidadesRoute
+  '/profissionais': typeof ProfissionaisRoute
   '/promocoes': typeof PromocoesRoute
   '/rastrear-pedido': typeof RastrearPedidoRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -366,6 +373,7 @@ export interface FileRoutesByTo {
   '/minha-conta': typeof MinhaContaRoute
   '/minha-reposicao': typeof MinhaReposicaoRoute
   '/novidades': typeof NovidadesRoute
+  '/profissionais': typeof ProfissionaisRoute
   '/promocoes': typeof PromocoesRoute
   '/rastrear-pedido': typeof RastrearPedidoRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -415,6 +423,7 @@ export interface FileRoutesById {
   '/minha-conta': typeof MinhaContaRoute
   '/minha-reposicao': typeof MinhaReposicaoRoute
   '/novidades': typeof NovidadesRoute
+  '/profissionais': typeof ProfissionaisRoute
   '/promocoes': typeof PromocoesRoute
   '/rastrear-pedido': typeof RastrearPedidoRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -464,6 +473,7 @@ export interface FileRouteTypes {
     | '/minha-conta'
     | '/minha-reposicao'
     | '/novidades'
+    | '/profissionais'
     | '/promocoes'
     | '/rastrear-pedido'
     | '/reset-password'
@@ -511,6 +521,7 @@ export interface FileRouteTypes {
     | '/minha-conta'
     | '/minha-reposicao'
     | '/novidades'
+    | '/profissionais'
     | '/promocoes'
     | '/rastrear-pedido'
     | '/reset-password'
@@ -559,6 +570,7 @@ export interface FileRouteTypes {
     | '/minha-conta'
     | '/minha-reposicao'
     | '/novidades'
+    | '/profissionais'
     | '/promocoes'
     | '/rastrear-pedido'
     | '/reset-password'
@@ -608,6 +620,7 @@ export interface RootRouteChildren {
   MinhaContaRoute: typeof MinhaContaRoute
   MinhaReposicaoRoute: typeof MinhaReposicaoRoute
   NovidadesRoute: typeof NovidadesRoute
+  ProfissionaisRoute: typeof ProfissionaisRoute
   PromocoesRoute: typeof PromocoesRoute
   RastrearPedidoRoute: typeof RastrearPedidoRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -759,6 +772,13 @@ declare module '@tanstack/solid-router' {
       path: '/novidades'
       fullPath: '/novidades'
       preLoaderRoute: typeof NovidadesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/profissionais': {
+      id: '/profissionais'
+      path: '/profissionais'
+      fullPath: '/profissionais'
+      preLoaderRoute: typeof ProfissionaisRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/promocoes': {
@@ -1034,6 +1054,7 @@ const rootRouteChildren: RootRouteChildren = {
   MinhaContaRoute: MinhaContaRoute,
   MinhaReposicaoRoute: MinhaReposicaoRoute,
   NovidadesRoute: NovidadesRoute,
+  ProfissionaisRoute: ProfissionaisRoute,
   PromocoesRoute: PromocoesRoute,
   RastrearPedidoRoute: RastrearPedidoRoute,
   ResetPasswordRoute: ResetPasswordRoute,

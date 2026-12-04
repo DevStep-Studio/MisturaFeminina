@@ -55,6 +55,7 @@ class SeoController extends Controller
                 ['loc' => $base.'/novidades'],
                 ['loc' => $base.'/contato'],
                 ['loc' => $base.'/atacado'],
+                ['loc' => $base.'/profissionais'],
             ];
 
             $visibleCategorySlugs = array_flip(app(CategoryHierarchyService::class)->getVisibleCategorySlugs());

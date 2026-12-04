@@ -224,6 +224,16 @@ export function StoreFooter() {
                 Promoções
               </Link>
             </li>
+            <li>
+              <Link to="/atacado" class="transition-colors hover:text-white">
+                Atacado
+              </Link>
+            </li>
+            <li>
+              <Link to="/profissionais" class="transition-colors hover:text-white">
+                Para profissionais
+              </Link>
+            </li>
           </ul>
         </div>
 

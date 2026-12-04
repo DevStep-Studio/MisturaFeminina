@@ -13,6 +13,7 @@ import { StoreShell } from "../features/storefront/components/StoreShell";
 import { AccountRestockAlertsTab } from "../features/account/AccountRestockAlertsTab";
 import type { ProductCardData } from "../features/storefront/types";
 import { ApiError, api } from "../lib/api";
+import { addCartItem, storefrontStore } from "../features/storefront/store";
 import {
   formatCep,
   formatCents,
@@ -310,6 +311,62 @@ function MyAccountPage() {
     }
   }
 
+  // Recompra: adiciona ao carrinho os itens ainda disponíveis de um pedido anterior.
+  // Só age no clique da cliente; ajusta ao estoque e avisa o que ficou de fora.
+  const [reordering, setReordering] = createSignal<string | null>(null);
+  async function reorder(orderNumber: string) {
+    setNotice(null);
+    setReordering(orderNumber);
+    try {
+      const { data } = await api<{
+        data: {
+          items: {
+            variant_id: number | null;
+            quantity: number;
+            product_name_snapshot?: string;
+            variant?: {
+              id: number;
+              is_active?: boolean;
+              stock_qty?: number;
+              reserved_qty?: number;
+              archived_at?: string | null;
+            } | null;
+          }[];
+        };
+      }>(`/account/orders/${orderNumber}`);
+      let added = 0;
+      let adjusted = 0;
+      const unavailable: string[] = [];
+      for (const item of data.items ?? []) {
+        const v = item.variant;
+        const free = v ? (v.stock_qty ?? 0) - (v.reserved_qty ?? 0) : 0;
+        if (!item.variant_id || !v || v.is_active === false || v.archived_at || free <= 0) {
+          unavailable.push(item.product_name_snapshot || "Item");
+          continue;
+        }
+        const qty = Math.min(item.quantity, free);
+        if (qty < item.quantity) adjusted++;
+        try {
+          await addCartItem(item.variant_id, qty, false);
+          added += qty;
+        } catch {
+          unavailable.push(item.product_name_snapshot || "Item");
+        }
+      }
+      if (added > 0) storefrontStore.setDrawerOpen(true);
+      const parts = [`${added} un. adicionada(s) ao carrinho`];
+      if (adjusted) parts.push(`${adjusted} item(ns) ajustado(s) ao estoque`);
+      if (unavailable.length) parts.push(`indisponíveis: ${unavailable.join(", ")}`);
+      setNotice(parts.join(" • "));
+    } catch (err) {
+      setNotice(
+        err instanceof ApiError ? err.message : "Não foi possível repetir este pedido.",
+      );
+    } finally {
+      setReordering(null);
+    }
+  }
+
   async function handleLogout() {
     await logout();
     await navigate({ to: "/" });
@@ -498,6 +555,16 @@ function MyAccountPage() {
                                   >
                                     Ver detalhes
                                   </Link>
+                                  <Show when={!["cancelled", "pending_payment", "payment_failed"].includes(ord.status)}>
+                                    <button
+                                      type="button"
+                                      disabled={reordering() !== null}
+                                      onClick={() => void reorder(ord.order_number)}
+                                      class="rounded-md border border-[#93509e] bg-[#93509e] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#7c3f87] disabled:opacity-60"
+                                    >
+                                      {reordering() === ord.order_number ? "Adicionando..." : "Comprar novamente"}
+                                    </button>
+                                  </Show>
                                   <Show
                                     when={["pending_payment", "payment_failed"].includes(
                                       ord.status,

@@ -456,6 +456,10 @@ $staticMeta = [
         'title' => 'Lançamentos e Novidades | Mistura Feminina Cosméticos',
         'desc' => 'Confira os lançamentos mais recentes em produtos profissionais para nail designers, alongamento e cuidados com as unhas na Mistura Feminina.',
     ],
+    '/profissionais' => [
+        'title' => 'Para Salões, Manicures e Revendedoras | Mistura Feminina Cosméticos',
+        'desc' => 'Compre como profissional: lista de reposição, recompra em um clique, atacado por quantidade e atendimento comercial para salões, manicures, nail e lash designers e revendedoras.',
+    ],
     '/atacado' => [
         'title' => 'Venda no Atacado e Preço por Quantidade | Mistura Feminina',
         'desc' => 'Condições exclusivas de atacado para revendedoras, salões de beleza e profissionais da estética de unhas.',

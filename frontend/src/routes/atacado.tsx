@@ -23,6 +23,7 @@ import {
   computeWholesaleUnitPrice,
   formatBrlCurrency,
 } from "../features/storefront/wholesale";
+import { WholesaleHowItWorks } from "../features/storefront/components/WholesaleHowItWorks";
 import { api } from "../lib/api";
 import { formatCents, whatsappUrl } from "../lib/format";
 import { buildBreadcrumbSchema, seoHead } from "../lib/seo";
@@ -69,6 +70,7 @@ function WholesaleStorefrontPage() {
   });
 
   // Carrega produtos do atacado
+  const [activeRules, setActiveRules] = createSignal<number | null>(null);
   const [catalog] = createResource(
     () => ({
       search: searchTerm(),
@@ -84,11 +86,14 @@ function WholesaleStorefrontPage() {
         const res = await api<{
           data: {
             products: ProductCardData[];
-            meta?: { total?: number };
+            meta?: { total?: number; active_rules_count?: number };
           };
         }>(`/wholesale/catalog?${params.toString()}`, {
           authenticated: false,
         });
+        const rulesCount = (res.data as { active_rules_count?: number })?.active_rules_count
+          ?? res.data?.meta?.active_rules_count;
+        if (typeof rulesCount === "number") setActiveRules(rulesCount);
         return res.data?.products ?? [];
       } catch {
         return [];
@@ -308,7 +313,10 @@ function WholesaleStorefrontPage() {
               <p class="text-xs text-zinc-700 sm:text-sm">
                 Selecione as quantidades por cor, tamanho ou variação na mesma linha. As faixas de desconto são calculadas em tempo real e você pode enviar seu pedido direto para a sacola ou para atendimento pelo WhatsApp oficial.
               </p>
-              <div class="flex flex-wrap gap-3 pt-2 text-xs font-semibold text-[#66166E]">
+              <div
+                class="flex flex-wrap gap-3 pt-2 text-xs font-semibold text-[#66166E]"
+                classList={{ hidden: activeRules() === 0 }}
+              >
                 <div class="flex items-center gap-1.5">
                   <Sparkles class="size-3.5 text-[#93509e]" />
                   <span>Descontos progressivos automáticos</span>
@@ -336,6 +344,13 @@ function WholesaleStorefrontPage() {
             </div>
           </div>
         </div>
+
+        <WholesaleHowItWorks
+          activeRules={activeRules()}
+          whatsappNumber={storefrontStore.settings().whatsapp_number}
+          storeName={storefrontStore.settings().store_name || "Mistura Feminina"}
+          onOpenSignup={() => setModalOpen(true)}
+        />
 
         {/* Barra de Filtros e Busca */}
         <div class="mt-8 space-y-4">
