@@ -132,6 +132,18 @@ function CartQuickAddEssentials() {
                     <span class="text-xs font-extrabold text-[#8E237C]">
                       {formatCents(p.effective_price_cents)}
                     </span>
+                    <Show
+                      when={!p.has_multiple_variants}
+                      fallback={
+                        <Link
+                          to="/produto/$slug"
+                          params={{ slug: p.slug }}
+                          class="inline-flex h-7 items-center rounded-md bg-[#93509e] px-2 text-[11px] font-bold text-white transition hover:bg-[#7c3f87]"
+                        >
+                          Escolher cor
+                        </Link>
+                      }
+                    >
                     <button
                       type="button"
                       disabled={isAdding() || isAdded() || !p.in_stock}
@@ -148,6 +160,7 @@ function CartQuickAddEssentials() {
                         ? "..."
                         : "+ Adicionar"}
                     </button>
+                    </Show>
                   </div>
                 </div>
               );
