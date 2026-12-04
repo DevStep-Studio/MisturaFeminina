@@ -22,6 +22,7 @@ import {
   OrderCustomerPanel,
   type MarketingPreference,
 } from "../../../features/admin/orders/OrderCustomerPanel";
+import { AdminAuditHistory } from "../../../features/admin/AdminAuditHistory";
 import { OrderPrintModal } from "../../../features/admin/orders/OrderPrintModal";
 import {
   AdminOrderTimelineAndAfterSales,
@@ -229,10 +230,12 @@ function AdminOrdersPage() {
     if (
       s.filter === "ship_today" ||
       s.filter === "issues" ||
-      s.filter === "wholesale"
+      s.filter === "wholesale" ||
+      s.filter === "new_today"
     ) {
       setOpFilter(s.filter);
     }
+    if (s.status) setStatusFilter(s.status);
     if (s.order && Number.isFinite(Number(s.order))) {
       setSelectedId(Number(s.order));
     }
@@ -503,6 +506,19 @@ function AdminOrdersPage() {
           <button
             type="button"
             onClick={() =>
+              setOpFilter((prev) => (prev === "new_today" ? "" : "new_today"))
+            }
+            class={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-all ${
+              opFilter() === "new_today"
+                ? "bg-sky-700 text-white shadow-xs"
+                : "bg-sky-50 text-sky-800 hover:bg-sky-100"
+            }`}
+          >
+            Novos hoje
+          </button>
+          <button
+            type="button"
+            onClick={() =>
               setOpFilter((prev) => (prev === "ship_today" ? "" : "ship_today"))
             }
             class={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-all ${
@@ -749,6 +765,8 @@ function AdminOrdersPage() {
                   cancellationStates={d().cancellation_state?.states ?? []}
                   marketing={d().marketing_preference ?? null}
                 />
+
+                <AdminAuditHistory entityType="order" entityId={d().id} />
 
                 <Show when={canViewProfit() && d().financial_summary}>
                   {(summary) => (

@@ -1,3 +1,4 @@
+import { AdminAuditHistory } from "../AdminAuditHistory";
 import ArrowLeft from "lucide-solid/icons/arrow-left";
 import CopyPlus from "lucide-solid/icons/copy-plus";
 import Plus from "lucide-solid/icons/plus";
@@ -1747,6 +1748,14 @@ export function ProductFormScreen(props: {
         </div>
       </div>
     </form>
+
+    <Show when={props.mode === "edit" && props.product?.id}>
+      {(id) => (
+        <div class="mx-auto mt-4 max-w-5xl">
+          <AdminAuditHistory entityType="product" entityId={id()} />
+        </div>
+      )}
+    </Show>
 
     <AdminModal
       open={quickCatOpen()}

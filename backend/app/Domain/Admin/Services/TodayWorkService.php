@@ -37,6 +37,9 @@ class TodayWorkService
         $orderIssuesCount = $canOrders ? $this->issueOrdersQuery()->count() : 0;
         $productsReviewCount = $canCatalog ? $this->reviewProductsQuery()->count() : 0;
         $outOfStockVariantsCount = $canCatalog ? $this->outOfStockVariantsQuery()->count() : 0;
+        $newOrdersTodayCount = $canOrders ? $this->newOrdersTodayQuery()->count() : 0;
+        $pendingPaymentCount = $canOrders ? Order::query()->where('status', OrderStatus::PendingPayment->value)->count() : 0;
+        $lowStockVariantsCount = $canCatalog ? $this->lowStockVariantsQuery()->count() : 0;
 
         $this->syncOperationalTasks();
 
@@ -92,7 +95,24 @@ class TodayWorkService
                 'order_issues_count' => $orderIssuesCount,
                 'products_review_count' => $productsReviewCount,
                 'out_of_stock_variants_count' => $outOfStockVariantsCount,
+                'new_orders_today_count' => $newOrdersTodayCount,
+                'pending_payment_count' => $pendingPaymentCount,
+                'low_stock_variants_count' => $lowStockVariantsCount,
             ],
+            'low_stock_variants' => $canCatalog ? $this->lowStockVariantsQuery()
+                ->with('product:id,name,slug')
+                ->orderByRaw('(stock_qty - reserved_qty) ASC')
+                ->limit(20)
+                ->get()
+                ->map(fn (ProductVariant $v): array => [
+                    'id' => $v->id,
+                    'sku' => $v->sku,
+                    'name' => $v->name,
+                    'product_id' => $v->product_id,
+                    'product_name' => $v->product?->name,
+                    'available' => (int) $v->stock_qty - (int) $v->reserved_qty,
+                    'min_stock_alert' => (int) $v->min_stock_alert,
+                ])->values()->all() : [],
             'ai_summary' => $aiSummary,
             'tasks' => $tasks,
             'out_of_stock_variants' => $outOfStockItems,
@@ -125,6 +145,25 @@ class TodayWorkService
             ->where('plan_status', 'pending')
             ->where('suggested_quantity', '>', 0)
             ->count();
+    }
+
+    /** @return Builder<Order> Pedidos criados hoje (qualquer status, exceto expirados). */
+    public function newOrdersTodayQuery(): Builder
+    {
+        return Order::query()
+            ->where('created_at', '>=', now()->startOfDay())
+            ->where('status', '!=', OrderStatus::Expired->value);
+    }
+
+    /** @return Builder<ProductVariant> Com estoque, mas no limite mínimo configurado na variação. */
+    public function lowStockVariantsQuery(): Builder
+    {
+        return ProductVariant::query()
+            ->where('is_active', true)
+            ->whereHas('product', fn ($q) => $q->whereNull('deleted_at'))
+            ->where('min_stock_alert', '>', 0)
+            ->whereRaw('(stock_qty - reserved_qty) > 0')
+            ->whereRaw('(stock_qty - reserved_qty) <= min_stock_alert');
     }
 
     /** @return Builder<Order> */

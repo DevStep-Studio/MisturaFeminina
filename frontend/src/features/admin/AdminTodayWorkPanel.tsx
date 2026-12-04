@@ -16,7 +16,19 @@ interface TodayWorkPayload {
     order_issues_count: number;
     products_review_count: number;
     out_of_stock_variants_count: number;
+    new_orders_today_count?: number;
+    pending_payment_count?: number;
+    low_stock_variants_count?: number;
   };
+  low_stock_variants?: {
+    id: number;
+    sku: string;
+    name: string;
+    product_id: number;
+    product_name?: string | null;
+    available: number;
+    min_stock_alert: number;
+  }[];
   ai_summary?: {
     pending_catalog_imports_count: number;
     flagged_products_count: number;
@@ -70,6 +82,7 @@ const PRIORITY_LABEL: Record<string, string> = {
 export function AdminTodayWorkPanel(props: { onDataChanged?: () => void }) {
   const [scope, setScope] = createSignal("all");
   const [priorityFilter, setPriorityFilter] = createSignal("");
+  const [showLowList, setShowLowList] = createSignal(false);
   const [showOosList, setShowOosList] = createSignal(false);
   const [showNewTask, setShowNewTask] = createSignal(false);
   const [newTitle, setNewTitle] = createSignal("");
@@ -159,6 +172,60 @@ export function AdminTodayWorkPanel(props: { onDataChanged?: () => void }) {
       <Show when={today()}>
         {(d) => (
           <>
+            <div class="grid gap-3 sm:grid-cols-3">
+              <Link
+                to="/admin/pedidos"
+                search={{ filter: "new_today" } as Record<string, string>}
+                class="group rounded-xl border border-sky-200 bg-white p-4 transition-all hover:border-sky-400 hover:shadow-sm"
+              >
+                <p class="text-2xl font-black text-zinc-900">
+                  {d().cards.new_orders_today_count ?? 0}{" "}
+                  <span class="text-sm font-bold text-zinc-500">pedidos</span>
+                </p>
+                <p class="mt-0.5 text-xs font-bold text-sky-700">Novos hoje →</p>
+              </Link>
+              <Link
+                to="/admin/pedidos"
+                search={{ status: "pending_payment" } as Record<string, string>}
+                class="group rounded-xl border border-orange-200 bg-white p-4 transition-all hover:border-orange-400 hover:shadow-sm"
+              >
+                <p class="text-2xl font-black text-zinc-900">
+                  {d().cards.pending_payment_count ?? 0}{" "}
+                  <span class="text-sm font-bold text-zinc-500">pedidos</span>
+                </p>
+                <p class="mt-0.5 text-xs font-bold text-orange-700">Aguardando pagamento →</p>
+              </Link>
+              <button
+                type="button"
+                onClick={() => setShowLowList((v) => !v)}
+                class="group rounded-xl border border-yellow-200 bg-white p-4 text-left transition-all hover:border-yellow-400 hover:shadow-sm"
+              >
+                <p class="text-2xl font-black text-zinc-900">
+                  {d().cards.low_stock_variants_count ?? 0}{" "}
+                  <span class="text-sm font-bold text-zinc-500">SKUs</span>
+                </p>
+                <p class="mt-0.5 text-xs font-bold text-yellow-800">
+                  Estoque baixo {showLowList() ? "▲" : "▼"}
+                </p>
+              </button>
+            </div>
+            <Show when={showLowList() && (d().low_stock_variants ?? []).length > 0}>
+              <ul class="divide-y divide-zinc-100 rounded-xl border border-yellow-200 bg-white text-sm">
+                <For each={d().low_stock_variants}>
+                  {(v) => (
+                    <li class="flex items-center justify-between gap-3 px-4 py-2">
+                      <span class="min-w-0 truncate">
+                        <strong>{v.product_name}</strong> — {v.name}{" "}
+                        <span class="text-xs text-zinc-500">{v.sku}</span>
+                      </span>
+                      <span class="shrink-0 text-xs font-bold text-yellow-800">
+                        {v.available} un. (mín. {v.min_stock_alert})
+                      </span>
+                    </li>
+                  )}
+                </For>
+              </ul>
+            </Show>
             <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               <Link
                 to="/admin/pedidos"

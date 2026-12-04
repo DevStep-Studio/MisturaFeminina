@@ -50,6 +50,8 @@ class AdminOrderController extends Controller
             $query = $this->todayWork->shipTodayOrdersQuery();
         } elseif ($filter === 'issues') {
             $query = $this->todayWork->issueOrdersQuery();
+        } elseif ($filter === 'new_today') {
+            $query = $this->todayWork->newOrdersTodayQuery();
         } else {
             $query = Order::query();
         }

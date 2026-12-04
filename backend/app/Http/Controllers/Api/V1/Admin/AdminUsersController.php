@@ -241,6 +241,12 @@ class AdminUsersController extends Controller
         if ($request->filled('action')) {
             $query->where('action', 'like', '%'.trim((string) $request->query('action')).'%');
         }
+        if ($request->filled('entity_type')) {
+            $query->where('entity_type', (string) $request->query('entity_type'));
+        }
+        if ($request->filled('entity_id')) {
+            $query->where('entity_id', (string) $request->query('entity_id'));
+        }
 
         return response()->json($query->paginate(30));
     }
