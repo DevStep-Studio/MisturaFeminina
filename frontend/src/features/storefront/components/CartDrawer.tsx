@@ -170,6 +170,7 @@ export function CartDrawer() {
                   {(item) => (
                     <li class="flex gap-3 border-b border-zinc-100 pb-4">
                       <ProductImage
+                        thumb
                         src={item.image_url}
                         alt={item.product_name}
                         class="size-16 shrink-0 rounded-lg border border-zinc-200 bg-[#FAF7F8] object-contain p-1"
@@ -294,6 +295,7 @@ export function CartDrawer() {
                             class="size-12 shrink-0 rounded bg-[#FAF7F8] p-1"
                           >
                             <ProductImage
+                              thumb
                               src={prod.primary_image}
                               alt={prod.primary_image_alt}
                               class="h-full w-full object-contain"

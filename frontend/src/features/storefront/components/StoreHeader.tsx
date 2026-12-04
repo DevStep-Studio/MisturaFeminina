@@ -18,7 +18,7 @@ import Truck from "lucide-solid/icons/truck";
 import UserIcon from "lucide-solid/icons/user";
 import X from "lucide-solid/icons/x";
 import { api } from "../../../lib/api";
-import { assetUrl, formatCents, whatsappUrl } from "../../../lib/format";
+import { assetUrl, thumbUrl, formatCents, whatsappUrl } from "../../../lib/format";
 import { publicPhone } from "../../../lib/storeContact";
 import { logout } from "../../../security/auth";
 import { hasPermission } from "../../../security/permissions";
@@ -363,6 +363,7 @@ export function StoreHeader() {
                       class="flex items-center gap-3 rounded-lg p-2 hover:bg-[#FFF3FF]"
                     >
                       <ProductImage
+                        thumb
                         src={item.primary_image}
                         alt={item.primary_image_alt}
                         class="size-10 shrink-0 rounded bg-[#FAF7F8] object-contain"
@@ -395,16 +396,22 @@ export function StoreHeader() {
             class="flex shrink-0 items-center justify-center rounded-lg px-2 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
           >
             <img
-              src={assetUrl(settings().logo_light_url || "/logo-mf.png")}
+              src={thumbUrl(settings().logo_light_url) || assetUrl(settings().logo_light_url || "/logo-mf.png")}
               alt={settings().store_name || "Mistura Feminina Cosméticos"}
               width="160"
               height="48"
               fetchpriority="high"
               class="h-11 w-auto object-contain sm:h-12"
               onError={(e) => {
-                if (!e.currentTarget.dataset.fallback) {
-                  e.currentTarget.dataset.fallback = "1";
-                  e.currentTarget.src = "/logo-mf.png";
+                // miniatura -> logo original -> logo estático
+                const el = e.currentTarget;
+                const original = assetUrl(settings().logo_light_url || "/logo-mf.png");
+                if (!el.dataset.fallback && el.src !== original) {
+                  el.dataset.fallback = "1";
+                  el.src = original;
+                } else if (el.dataset.fallback !== "2") {
+                  el.dataset.fallback = "2";
+                  el.src = "/logo-mf.png";
                 }
               }}
             />
@@ -890,6 +897,7 @@ export function StoreHeader() {
                                 </span>
                                 <div class="my-2 aspect-square w-full overflow-hidden rounded-lg bg-white p-2">
                                   <ProductImage
+                                    thumb
                                     src={featured().primary_image}
                                     alt={featured().name}
                                     class="h-full w-full object-contain transition-transform duration-200 group-hover:scale-105"
@@ -1026,14 +1034,20 @@ export function StoreHeader() {
             <div class="flex items-center justify-between border-b border-line px-4 py-3">
               <div class="flex items-center gap-2.5">
                 <img
-                  src={assetUrl(settings().logo_light_url || "/logo-mf.png")}
+                  src={thumbUrl(settings().logo_light_url) || assetUrl(settings().logo_light_url || "/logo-mf.png")}
                   alt=""
                   aria-hidden="true"
                   class="h-7 w-auto object-contain"
                   onError={(e) => {
-                    if (!e.currentTarget.dataset.fallback) {
-                      e.currentTarget.dataset.fallback = "1";
-                      e.currentTarget.src = "/logo-mf.png";
+                    // miniatura -> logo original -> logo estático
+                    const el = e.currentTarget;
+                    const original = assetUrl(settings().logo_light_url || "/logo-mf.png");
+                    if (!el.dataset.fallback && el.src !== original) {
+                      el.dataset.fallback = "1";
+                      el.src = original;
+                    } else if (el.dataset.fallback !== "2") {
+                      el.dataset.fallback = "2";
+                      el.src = "/logo-mf.png";
                     }
                   }}
                 />

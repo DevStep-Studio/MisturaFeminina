@@ -456,6 +456,7 @@ function WholesaleStorefrontPage() {
                         <div class="flex items-center gap-3.5">
                           <div class="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-zinc-200 bg-white p-1">
                             <ProductImage
+                              thumb
                               src={product.primary_image}
                               alt={product.name}
                               class="h-full w-full object-contain"

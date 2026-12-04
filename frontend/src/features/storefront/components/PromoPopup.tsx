@@ -363,6 +363,7 @@ export function PromoPopup() {
                             class="block size-full"
                           >
                             <ProductImage
+                              thumb
                               src={product.primary_image}
                               alt={product.primary_image_alt || product.name}
                               class="size-full object-contain transition-transform duration-300 group-hover:scale-105"

@@ -116,6 +116,7 @@ function CartQuickAddEssentials() {
                   <div>
                     <div class="aspect-square w-full overflow-hidden bg-white p-1">
                       <ProductImage
+                        thumb
                         src={p.primary_image}
                         alt={p.name}
                         class="h-full w-full object-contain"
@@ -408,6 +409,7 @@ function CartPage() {
                           class="h-24 w-24 shrink-0 overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50"
                         >
                           <ProductImage
+                            thumb
                             src={item.image_url}
                             alt={item.product_name}
                             class="h-full w-full object-contain p-1"

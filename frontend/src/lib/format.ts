@@ -42,6 +42,18 @@ export function formatCpfCnpj(raw: string): string {
     .replace(/(\d{4})(\d)/, "$1-$2");
 }
 
+/**
+ * Miniatura WebP de 480px gerada ao lado da imagem original
+ * (ex.: /storage/products/2026/12/abc.jpg -> /storage/products/2026/12/abc-480.webp).
+ * Retorna null quando a imagem não é do storage do catálogo.
+ */
+export function thumbUrl(path: string | null | undefined): string | null {
+  if (!path) return null;
+  const m = path.match(/^(.*\/storage\/(?:products|branding)\/.+?)\.(?:jpe?g|png|webp)$/i);
+  if (!m || m[1].endsWith("-480")) return null;
+  return assetUrl(`${m[1]}-480.webp`);
+}
+
 export function assetUrl(path: string | null | undefined): string {
   if (!path) return "/placeholder-product.svg";
   if (path.startsWith("http://") || path.startsWith("https://")) return path;
