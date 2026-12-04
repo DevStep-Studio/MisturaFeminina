@@ -168,9 +168,32 @@ if ($path === '/index.php' || isset($_GET['route']) || isset($_GET['product_id']
         // para produtos sem relação). Só redireciona quando há equivalente real conferido pelo nome;
         // os demais produtos antigos recebem 410.
         $opencartProductMap = [
-            54 => 'cola-lanell-30-ml-para-cilios',      // Cola Hair Bonding Lanell 30ml
-            72 => 'acetona-stork',                      // Acetona Stork 200ml
-            141 => 'base-em-gel-fiber-any-lovy-9-g',    // Base Gel Fiber AnyLovy 9g
+            54 => 'cola-lanell-30-ml-para-cilios',       // Cola Hair Bonding Lanell 30ml
+            56 => 'cola-tek-bond-793-20-g',              // Tek Bond 20g
+            59 => 'fita-micropore-para-cilios',          // Fita Micropore de Proteção para Extensão de Cílios
+            60 => 'fita-transpore-para-cilios',          // Fita Transpore de Proteção para Extensão de Cílios
+            63 => 'escovinha-para-cilios-50-unidades',   // Escovinha Descartável para Cílios - 50 und.
+            66 => 'lixa-bloco-polidora',                 // Lixa Polidora em Bloco para Unhas
+            69 => 'lixa-mini-buff-bella-rosa-100180',    // Mini Lixa Buffer para Polimento Bella Rosa
+            71 => 'acetona-stork',                       // Acetona Stork 500ml
+            72 => 'acetona-stork',                       // Acetona Stork 200ml
+            73 => 'acetona-stork',                       // Acetona Stork 100ml
+            74 => 'henna-para-sobrancelhas-la-benig-25-g', // Henna La Benig Alta Fixação Profissional 3g - Preto
+            76 => 'henna-para-sobrancelhas-la-benig-25-g', // Henna La Benig Alta Fixação Profissional 3g - Castanho Médio
+            77 => 'henna-para-sobrancelhas-la-benig-25-g', // Henna La Benig Alta Fixação Profissional 3g - Castanho Claro
+            80 => 'algodao-apolo',                       // Algodão Hidrófilo Apolo 25g
+            81 => 'algodao-apolo',                       // Algodão Hidrófilo Apolo 50g
+            82 => 'algodao-apolo',                       // Algodão Hidrófilo Apolo 100g
+            84 => 'alicate-de-cuticula-mundial-522',     // Alicate de Cutícula 522 Classic Mundial
+            85 => 'alicate-de-cuticula-mundial-777',     // Alicate de Cutícula 777 Professional Aço Inox Mundial
+            86 => 'alicate-de-cuticula-mundial-722',     // Alicate de Cutícula 722 Professional Mundial
+            133 => 'tips-blender-any-lovy-10-ml',         // Tip Blender AnyLovy 10ml
+            134 => 'ultra-bond-any-lovy-10-ml',           // Ultrabond AnyLovy 10ml
+            137 => 'regulador-de-ph-any-lovy-10-ml',      // Regulador de pH AnyLovy 10ml
+            138 => 'base-em-gel-any-lovy-9-g',            // Base Gel AnyLovy 10ml
+            139 => 'prep-any-lovy-120-ml',                // Prep AnyLovy 120ml
+            140 => 'top-coat-any-lovy-9-g',               // Top Coat AnyLovy 9g
+            141 => 'base-em-gel-fiber-any-lovy-9-g',      // Base Gel Fiber AnyLovy 9g
         ];
         $targetSlug = $opencartProductMap[$legacyProductId ?? 0] ?? null;
 
