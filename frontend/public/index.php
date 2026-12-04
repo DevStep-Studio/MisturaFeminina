@@ -899,6 +899,54 @@ elseif (isset($staticMeta[$path])) {
     if ($hasFilterParams) {
         $robotsDirective = 'noindex, follow';
     }
+    if ($path === '/' && !$hasFilterParams) {
+        // Home: vitrine estática com categorias e produtos ativos (links internos reais para rastreadores).
+        $homeData = mf_cache_get_or_set('home_links_v1', function () {
+            $pdo = mf_get_pdo();
+            if (!$pdo) return '__DB_UNAVAILABLE__';
+            try {
+                $cats = $pdo->query('
+                    SELECT DISTINCT c.name, c.slug
+                    FROM categories c
+                    JOIN category_product cp ON cp.category_id = c.id
+                    JOIN products p ON p.id = cp.product_id
+                    WHERE c.is_active = 1 AND p.is_active = 1 AND p.deleted_at IS NULL
+                    ORDER BY c.name ASC
+                    LIMIT 60
+                ');
+                $prods = $pdo->query('
+                    SELECT p.name, p.slug
+                    FROM products p
+                    WHERE p.is_active = 1 AND p.deleted_at IS NULL AND p.is_test = 0
+                    ORDER BY p.updated_at DESC
+                    LIMIT 60
+                ');
+                return [
+                    'cats' => $cats ? $cats->fetchAll() : [],
+                    'prods' => $prods ? $prods->fetchAll() : [],
+                ];
+            } catch (Throwable) {
+                return '__DB_UNAVAILABLE__';
+            }
+        });
+        if (is_array($homeData)) {
+            $catLis = [];
+            foreach ($homeData['cats'] ?? [] as $hc) {
+                $catLis[] = '<li><a href="/categoria/' . htmlspecialchars($hc['slug'], ENT_QUOTES, 'UTF-8') . '">' . htmlspecialchars(mf_clean_str($hc['name']), ENT_QUOTES, 'UTF-8') . '</a></li>';
+            }
+            $prodLis = [];
+            foreach ($homeData['prods'] ?? [] as $hp) {
+                $prodLis[] = '<li><a href="/produto/' . htmlspecialchars($hp['slug'], ENT_QUOTES, 'UTF-8') . '">' . htmlspecialchars(mf_clean_str($hp['name']), ENT_QUOTES, 'UTF-8') . '</a></li>';
+            }
+            $semanticBody = '<article style="max-width:860px;margin:30px auto;padding:24px;font-family:sans-serif;color:#18181b;line-height:1.6;">'
+                . '<h1>Mistura Feminina Cosméticos</h1>'
+                . '<p>' . htmlspecialchars($seoDescription, ENT_QUOTES, 'UTF-8') . '</p>'
+                . '<nav aria-label="Seções"><a href="/categorias">Todas as categorias</a> · <a href="/marcas">Marcas</a> · <a href="/promocoes">Promoções</a> · <a href="/novidades">Novidades</a> · <a href="/guia">Guia de unhas</a></nav>'
+                . (empty($catLis) ? '' : '<h2>Categorias</h2><ul>' . implode('', $catLis) . '</ul>')
+                . (empty($prodLis) ? '' : '<h2>Produtos</h2><ul>' . implode('', $prodLis) . '</ul>')
+                . '</article>';
+        }
+    }
     if ($path !== '/') {
         $extraLinks = '';
         if ($path === '/guia') {
@@ -1088,12 +1136,14 @@ if (!empty($schemas)) {
     $output = str_replace('</head>', "{$jsonLdBlock}\n</head>", $output);
 }
 
-// 7. Injeta conteúdo semântico no <noscript> para renderizadores estáticos (callback evita backreference com $ em preços)
+// 7. Injeta conteúdo semântico só no <noscript data-ssr-body> (preserva os noscript do GTM/Pixel;
+//    callback evita backreference com $ em preços)
 if (!empty($semanticBody)) {
-    if (str_contains($output, '<noscript>')) {
-        $output = preg_replace_callback('/<noscript>.*?<\/noscript>/is', static fn (): string => "<noscript>{$semanticBody}</noscript>", $output, 1) ?? $output;
+    $ssrBodyPattern = '/<noscript data-ssr-body>.*?<\/noscript>/is';
+    if (preg_match($ssrBodyPattern, $output)) {
+        $output = preg_replace_callback($ssrBodyPattern, static fn (): string => "<noscript data-ssr-body>{$semanticBody}</noscript>", $output, 1) ?? $output;
     } else {
-        $output = str_replace('</body>', "<noscript>{$semanticBody}</noscript>\n</body>", $output);
+        $output = str_replace('</body>', "<noscript data-ssr-body>{$semanticBody}</noscript>\n</body>", $output);
     }
 }
 
