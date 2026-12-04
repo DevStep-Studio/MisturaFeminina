@@ -104,6 +104,9 @@ class ShippingQuoteService
 
         $ruleOptions = [];
         $freeShippingActive = false;
+        // Avaliação de Frete Grátis Regional (RJ tratado antes do Sudeste geral, etc.)
+        $regionalEval = $this->regionalShipping->evaluate($cep, $subtotalCents);
+        $hasRegionalRule = $regionalEval['region_id'] !== null;
 
         foreach ($rules as $rule) {
             if ($subtotalCents < $rule->min_subtotal_cents) {
@@ -123,7 +126,7 @@ class ShippingQuoteService
             }
 
             if ($rule->mode === 'free_rule') {
-                if ($rule->free_shipping_above_cents === null || $subtotalCents >= $rule->free_shipping_above_cents) {
+                if (! $hasRegionalRule && ($rule->free_shipping_above_cents === null || $subtotalCents >= $rule->free_shipping_above_cents)) {
                     $freeShippingActive = true;
                 }
 
@@ -136,7 +139,8 @@ class ShippingQuoteService
 
             $kg = max(1, (int) ceil($totalWeightGrams / 1000));
             $priceCents = $rule->base_price_cents + ($kg > 1 ? ($kg - 1) * $rule->price_per_kg_cents : 0);
-            if ($rule->free_shipping_above_cents !== null && $subtotalCents >= $rule->free_shipping_above_cents) {
+            // Com regra regional ativa, o "grátis acima de" da tabela não vale (a região manda).
+            if (! $hasRegionalRule && $rule->free_shipping_above_cents !== null && $subtotalCents >= $rule->free_shipping_above_cents) {
                 $priceCents = 0;
             }
 
@@ -158,15 +162,13 @@ class ShippingQuoteService
             $ruleOptions,
         );
 
-        // Avaliação de Frete Grátis Regional (RJ tratado antes do Sudeste geral, etc.)
-        $regionalEval = $this->regionalShipping->evaluate($cep, $subtotalCents);
         $regionalFreeUnlocked = $regionalEval['is_unlocked'];
         $eligibleCodes = $regionalEval['eligible_service_codes'];
 
         // Regra regional manda: o limite global só vale para UF sem regra regional ativa
         // (senão R$ 299 liberaria frete grátis no Norte/Nordeste, cuja regra é R$ 799,90).
         $globalFreeThreshold = (int) ($config['free_shipping_threshold_cents'] ?? 29900);
-        if ($regionalEval['region_id'] === null && $globalFreeThreshold > 0 && $subtotalCents >= $globalFreeThreshold) {
+        if (! $hasRegionalRule && $globalFreeThreshold > 0 && $subtotalCents >= $globalFreeThreshold) {
             $freeShippingActive = true;
         }
 

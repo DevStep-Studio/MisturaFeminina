@@ -304,6 +304,8 @@ test('endpoints administrativos permitem consultar e atualizar regras regionais 
 
 test('limite global de frete grátis não sobrepõe a regra regional', function (): void {
     app(\App\Domain\Settings\Services\StoreSettingsService::class)->setMany(['free_shipping_threshold_cents' => 29900], 'storefront', true);
+    // Como em produção: a tabela PAC também tem "grátis acima de R$ 299".
+    \App\Models\ShippingRule::query()->where('code', 'PAC-BRASIL')->update(['free_shipping_above_cents' => 29900]);
     $shipping = app(ShippingQuoteService::class);
     $items = [['id' => 'T-1', 'width' => 10, 'height' => 10, 'length' => 10, 'weight_grams' => 200, 'insurance_cents' => 30000, 'quantity' => 1]];
 
