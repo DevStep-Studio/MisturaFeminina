@@ -165,6 +165,7 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
         Route::post('products/generate-description', [AdminAiAgentController::class, 'generateProductDescription'])->middleware('permission:catalog.write');
         Route::put('products/{id}', [AdminCatalogController::class, 'updateProduct'])->middleware('permission:catalog.write');
         Route::patch('products/{id}/quick-price', [AdminCatalogController::class, 'quickUpdatePrice'])->middleware('permission:catalog.view');
+        Route::patch('products/{id}/weights', [AdminCatalogController::class, 'updateWeights'])->middleware('permission:catalog.write');
         Route::post('products/{id}/archive', [AdminCatalogController::class, 'archiveProduct'])->middleware('permission:catalog.write');
         Route::post('products/{id}/restore', [AdminCatalogController::class, 'restoreProduct'])->middleware('permission:catalog.write');
         Route::delete('products/{id}', [AdminCatalogController::class, 'destroyProduct'])->middleware('permission:catalog.write');

@@ -448,6 +448,46 @@ class AdminCatalogController extends Controller
         return response()->json(['data' => $fresh]);
     }
 
+    /**
+     * Atualiza SÓ o peso (produto e/ou variações). Não toca preço, estoque nem outros campos.
+     * Variação com peso próprio deixa de herdar o peso do produto.
+     */
+    public function updateWeights(Request $request, int $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'weight_grams' => ['nullable', 'integer', 'min:1', 'max:50000'],
+            'variants' => ['nullable', 'array', 'max:200'],
+            'variants.*.id' => ['required', 'integer'],
+            'variants.*.weight_grams' => ['nullable', 'integer', 'min:1', 'max:50000'],
+        ]);
+        $product = Product::query()->with('variants')->findOrFail($id);
+        $old = ['weight_grams' => $product->weight_grams];
+        $new = [];
+
+        DB::transaction(function () use ($validated, $product, &$old, &$new): void {
+            if (isset($validated['weight_grams'])) {
+                $product->forceFill(['weight_grams' => (int) $validated['weight_grams']])->save();
+                $new['weight_grams'] = (int) $validated['weight_grams'];
+            }
+            foreach ($validated['variants'] ?? [] as $row) {
+                $variant = $product->variants->firstWhere('id', (int) $row['id']);
+                if (! $variant) {
+                    throw ValidationException::withMessages(['variants' => ["Variação {$row['id']} não pertence ao produto."]]);
+                }
+                $w = $row['weight_grams'] ?? null;
+                $old["variant_{$variant->id}"] = $variant->inherits_weight ? 'herda' : $variant->weight_grams;
+                $variant->forceFill($w === null
+                    ? ['weight_grams' => null, 'inherits_weight' => true]
+                    : ['weight_grams' => (int) $w, 'inherits_weight' => false])->save();
+                $new["variant_{$variant->id}"] = $w === null ? 'herda' : (int) $w;
+            }
+        });
+
+        $this->audit->record('catalog.product_weight_updated', $request->user(), 'product', $product->id, $old, $new, $request);
+
+        return response()->json(['data' => $product->fresh('variants')]);
+    }
+
     public function destroyProduct(Request $request, int $id): JsonResponse
     {
         $product = Product::query()->findOrFail($id);

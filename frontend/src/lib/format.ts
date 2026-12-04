@@ -49,7 +49,7 @@ export function formatCpfCnpj(raw: string): string {
  */
 export function thumbUrl(path: string | null | undefined): string | null {
   if (!path) return null;
-  const m = path.match(/^(.*\/storage\/(?:products|branding)\/.+?)\.(?:jpe?g|png|webp)$/i);
+  const m = path.match(/^(.*\/storage\/(?:products|branding|catalog|uploads|media)\/.+?)\.(?:jpe?g|png|webp)$/i);
   if (!m || m[1].endsWith("-480")) return null;
   return assetUrl(`${m[1]}-480.webp`);
 }

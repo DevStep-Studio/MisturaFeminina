@@ -113,3 +113,36 @@ test('Exclusão individual não afeta outros produtos', function (): void {
     expect(Product::query()->count())->toBe($countBefore - 1);
     expect(Product::query()->find($products[1]->id))->not->toBeNull();
 });
+
+test('Foto enviada ganha miniatura 480px automaticamente', function (): void {
+    \Illuminate\Support\Facades\Storage::fake('public');
+    $this->actingAs($this->admin);
+    $path = (string) $this->postJson('/api/v1/admin/media/upload', [
+        'file' => \Illuminate\Http\UploadedFile::fake()->image('foto-produto.jpg', 1200, 1200),
+        'folder' => 'catalog',
+    ])->assertCreated()->json('data.path');
+
+    $thumb = preg_replace('/\.jpe?g$/', '-480.webp', str_replace('/storage/', '', $path));
+    \Illuminate\Support\Facades\Storage::disk('public')->assertExists($thumb);
+    [$w] = getimagesizefromstring(\Illuminate\Support\Facades\Storage::disk('public')->get($thumb));
+    expect($w)->toBe(480);
+});
+
+test('Atualização de peso não mexe em preço nem estoque', function (): void {
+    $product = Product::query()->whereHas('variants')->with('variants')->firstOrFail();
+    $v = $product->variants->first();
+    $before = [$product->price_cents, $v->price_cents, $v->stock_qty];
+    $this->actingAs($this->admin);
+    $this->patchJson("/api/v1/admin/products/{$product->id}/weights", [
+        'weight_grams' => 75,
+        'variants' => [['id' => $v->id, 'weight_grams' => 560]],
+    ])->assertOk();
+    $product->refresh(); $v->refresh();
+    expect($product->weight_grams)->toBe(75);
+    expect($v->weight_grams)->toBe(560);
+    expect($v->inherits_weight)->toBeFalse();
+    expect([$product->price_cents, $v->price_cents, $v->stock_qty])->toBe($before);
+
+    $other = ProductVariant::query()->where('product_id', '!=', $product->id)->firstOrFail();
+    $this->patchJson("/api/v1/admin/products/{$product->id}/weights", ['variants' => [['id' => $other->id, 'weight_grams' => 10]]])->assertStatus(422);
+});

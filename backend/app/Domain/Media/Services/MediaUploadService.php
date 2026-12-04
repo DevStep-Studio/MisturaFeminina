@@ -83,6 +83,10 @@ class MediaUploadService
         if (in_array(trim($folder, '/'), ['catalog', 'products'], true) && $ext !== 'ico') {
             $this->generateCatalogThumb($realPath, $subDir, $uuid);
         }
+        if ($ext !== 'ico') {
+            // Miniatura 480px usada pela vitrine (thumbUrl no frontend: <nome>-480.webp).
+            $this->generateWidthThumb($realPath, $subDir, $uuid, 480);
+        }
 
         return MediaAsset::query()->create([
             'uploaded_by' => $actor?->id,
@@ -174,6 +178,7 @@ class MediaUploadService
             }
 
             $thumbPath = $this->generateCatalogThumb($tmpFile, $subDir, $uuid);
+            $this->generateWidthThumb($tmpFile, $subDir, $uuid, 480);
 
             $cleanTitle = $title ?: $this->inferTitleFromUrl($fetched['final_url']);
             $asset = MediaAsset::query()->create([
@@ -342,6 +347,48 @@ class MediaUploadService
                 }
 
                 return null;
+            } finally {
+                imagedestroy($thumb);
+            }
+        } finally {
+            imagedestroy($img);
+        }
+    }
+
+    /** Gera <uuid>-480.webp com largura máxima $maxW, mantendo proporção. Falha silenciosa: a vitrine cai na original. */
+    private function generateWidthThumb(string $sourceFile, string $subDir, string $uuid, int $maxW): ?string
+    {
+        if (! function_exists('imagecreatefromstring') || ! function_exists('imagewebp')) {
+            return null;
+        }
+        $raw = @file_get_contents($sourceFile);
+        $img = is_string($raw) ? @imagecreatefromstring($raw) : false;
+        if ($img === false) {
+            return null;
+        }
+        try {
+            $srcW = imagesx($img);
+            $srcH = imagesy($img);
+            $ratio = min(1.0, $maxW / max(1, $srcW));
+            $dstW = max(1, (int) round($srcW * $ratio));
+            $dstH = max(1, (int) round($srcH * $ratio));
+            $thumb = imagecreatetruecolor($dstW, $dstH);
+            if ($thumb === false) {
+                return null;
+            }
+            try {
+                imagealphablending($thumb, false);
+                imagesavealpha($thumb, true);
+                imagecopyresampled($thumb, $img, 0, 0, 0, 0, $dstW, $dstH, $srcW, $srcH);
+                ob_start();
+                $ok = imagewebp($thumb, null, 80);
+                $bytes = ob_get_clean();
+                if (! $ok || ! is_string($bytes) || $bytes === '') {
+                    return null;
+                }
+                $rel = "{$subDir}/{$uuid}-{$maxW}.webp";
+
+                return Storage::disk('public')->put($rel, $bytes) ? '/storage/'.$rel : null;
             } finally {
                 imagedestroy($thumb);
             }
