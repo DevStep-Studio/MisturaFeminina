@@ -271,10 +271,15 @@ export function CatalogListingView(props: CatalogListingProps) {
       qs.set("per_page", "24");
 
       const sep = props.endpoint.includes("?") ? "&" : "?";
-      const res = await api<CatalogPaginatedResponse>(
-        `${props.endpoint}${sep}${qs.toString()}`,
-        { authenticated: false },
-      );
+      const url = `${props.endpoint}${sep}${qs.toString()}`;
+      // Falhas de rede passageiras (celular, robôs de busca) são comuns:
+      // tenta mais uma vez antes de mostrar o erro com "Tentar novamente".
+      const res = await api<CatalogPaginatedResponse>(url, {
+        authenticated: false,
+      }).catch(async () => {
+        await new Promise((r) => setTimeout(r, 1200));
+        return api<CatalogPaginatedResponse>(url, { authenticated: false });
+      });
 
       const d = res?.data ?? {};
       if (d.facets?.brands) setFacetBrands(d.facets.brands);
