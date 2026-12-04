@@ -301,3 +301,22 @@ test('endpoints administrativos permitem consultar e atualizar regras regionais 
     // Restaura padrão
     $service->saveRules(RegionalFreeShippingService::defaultRules());
 });
+
+test('limite global de frete grátis não sobrepõe a regra regional', function (): void {
+    app(\App\Domain\Settings\Services\StoreSettingsService::class)->setMany(['free_shipping_threshold_cents' => 29900], 'storefront', true);
+    $shipping = app(ShippingQuoteService::class);
+    $items = [['id' => 'T-1', 'width' => 10, 'height' => 10, 'length' => 10, 'weight_grams' => 200, 'insurance_cents' => 30000, 'quantity' => 1]];
+
+    // Manaus (Norte) com R$ 300: regra regional exige R$ 799,90 -> paga frete
+    $am = collect($shipping->quoteForItems('69010000', $items, 30000)['options'])->firstWhere('service_code', 'PAC-BRASIL');
+    expect($am['price_cents'])->toBeGreaterThan(0);
+    expect($am['is_free_shipping'])->toBeFalse();
+
+    // Curitiba (Sul) com R$ 300: regra exige R$ 499,90 -> paga frete
+    $pr = collect($shipping->quoteForItems('80010000', $items, 30000)['options'])->firstWhere('service_code', 'PAC-BRASIL');
+    expect($pr['price_cents'])->toBeGreaterThan(0);
+
+    // RJ com R$ 160: regra regional R$ 150 -> grátis
+    $rj = collect($shipping->quoteForItems('20010000', $items, 16000)['options'])->firstWhere('service_code', 'PAC-BRASIL');
+    expect($rj['price_cents'])->toBe(0);
+});

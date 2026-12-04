@@ -163,8 +163,10 @@ class ShippingQuoteService
         $regionalFreeUnlocked = $regionalEval['is_unlocked'];
         $eligibleCodes = $regionalEval['eligible_service_codes'];
 
+        // Regra regional manda: o limite global só vale para UF sem regra regional ativa
+        // (senão R$ 299 liberaria frete grátis no Norte/Nordeste, cuja regra é R$ 799,90).
         $globalFreeThreshold = (int) ($config['free_shipping_threshold_cents'] ?? 29900);
-        if ($globalFreeThreshold > 0 && $subtotalCents >= $globalFreeThreshold) {
+        if ($regionalEval['region_id'] === null && $globalFreeThreshold > 0 && $subtotalCents >= $globalFreeThreshold) {
             $freeShippingActive = true;
         }
 
