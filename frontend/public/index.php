@@ -164,18 +164,15 @@ if ($path === '/index.php' || isset($_GET['route']) || isset($_GET['product_id']
     }
 
     if ($legacyRoute === 'product/product' || $legacyProductId !== null) {
-        $pdo = mf_get_pdo();
-        $targetSlug = null;
-        if ($pdo && $legacyProductId !== null && $legacyProductId > 0) {
-            try {
-                $stmt = $pdo->prepare('SELECT slug FROM products WHERE id = ? AND is_active = 1 LIMIT 1');
-                $stmt->execute([$legacyProductId]);
-                $target = $stmt->fetch();
-                if ($target && !empty($target['slug'])) {
-                    $targetSlug = (string) $target['slug'];
-                }
-            } catch (Throwable) {}
-        }
+        // IDs do OpenCart NÃO correspondem aos IDs da loja nova (consultar products.id mandava
+        // para produtos sem relação). Só redireciona quando há equivalente real conferido pelo nome;
+        // os demais produtos antigos recebem 410.
+        $opencartProductMap = [
+            54 => 'cola-lanell-30-ml-para-cilios',      // Cola Hair Bonding Lanell 30ml
+            72 => 'acetona-stork',                      // Acetona Stork 200ml
+            141 => 'base-em-gel-fiber-any-lovy-9-g',    // Base Gel Fiber AnyLovy 9g
+        ];
+        $targetSlug = $opencartProductMap[$legacyProductId ?? 0] ?? null;
 
         if ($targetSlug) {
             header('Location: ' . $baseUrl . '/produto/' . rawurlencode($targetSlug), true, 301);
@@ -191,8 +188,32 @@ if ($path === '/index.php' || isset($_GET['route']) || isset($_GET['product_id']
     }
 
     if ($legacyRoute === 'product/category') {
-        header('Location: ' . $baseUrl . '/categorias', true, 301);
-        exit;
+        // path do OpenCart (ex.: 59_83) -> categoria nova equivalente; usa o último nível.
+        $opencartCategoryMap = [
+            '59' => 'unhas',                 // Unhas
+            '83' => 'alongamento-unhas',     // Alongamento
+            '78' => 'acetona',               // Removedores de Esmalte
+            '84' => 'prep',                  // Preparadores
+            '70' => 'cilios-e-sobrancelhas', // Henna (henna de sobrancelha)
+        ];
+        $legacyPath = (string) ($_GET['path'] ?? '');
+        $pathParts = array_values(array_filter(explode('_', $legacyPath), 'strlen'));
+        $leaf = $pathParts ? end($pathParts) : '';
+        if ($leaf !== '' && isset($opencartCategoryMap[$leaf])) {
+            header('Location: ' . $baseUrl . '/categoria/' . $opencartCategoryMap[$leaf], true, 301);
+            exit;
+        }
+        if ($legacyPath === '') {
+            header('Location: ' . $baseUrl . '/categorias', true, 301);
+            exit;
+        }
+        // Categorias sem equivalente (ex.: Cera, Depilação): linha descontinuada.
+        mf_send_gone_page(
+            $brandName,
+            $baseUrl,
+            'Categoria Descontinuada',
+            'Esta categoria não faz mais parte do nosso catálogo.'
+        );
     }
 
     if ($legacyRoute === 'information/contact') {
