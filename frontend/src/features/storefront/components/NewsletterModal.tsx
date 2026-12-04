@@ -83,12 +83,12 @@ export function NewsletterModal() {
             </span>
             <h2
               id="nl-modal-heading"
-              class="mt-3 text-lg font-bold leading-snug tracking-tight sm:text-xl"
+              class="mt-3 whitespace-nowrap text-lg font-bold leading-snug tracking-tight sm:text-xl"
             >
-              Novidades da Mistura Feminina no seu e-mail
+              Receba novidades no seu e-mail
             </h2>
             <p class="mt-1 text-sm text-white/80">
-              Lançamentos, reposições e ofertas exclusivas antes de todo mundo.
+              Lançamentos, reposições e ofertas exclusivas em primeira mão.
             </p>
           </div>
 
