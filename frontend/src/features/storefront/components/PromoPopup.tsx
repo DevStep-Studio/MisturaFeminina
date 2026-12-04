@@ -23,8 +23,14 @@ import {
 } from "../../../monitoring/analytics";
 import { addCartItem, storefrontStore } from "../store";
 import type { ProductCardData } from "../types";
+import {
+  PROMO_REOPEN_MS,
+  markPromoDismissed,
+  newsletterModalOpen,
+  promoReopenDelay,
+} from "../popupScheduler";
 
-const POPUP_DISMISSED_KEY = "mf:promo-popup-dismissed:v2";
+const FIRST_OPEN_DELAY_MS = 700;
 
 function getResponsivePageSize(): number {
   if (typeof window === "undefined") return 3;
@@ -100,42 +106,41 @@ export function PromoPopup() {
     });
   });
 
-  createEffect(() => {
-    // Check if dismissed in this session
-    try {
-      if (
-        typeof sessionStorage !== "undefined" &&
-        sessionStorage.getItem(POPUP_DISMISSED_KEY)
-      ) {
-        setOpen(false);
+  // Abre na primeira visita; depois de fechado, só reabre após 5 minutos
+  // (inclusive entre páginas e recarregamentos, via localStorage).
+  let openTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function scheduleOpen(delay: number) {
+    clearTimeout(openTimer);
+    openTimer = setTimeout(() => {
+      // Nunca empilha com o modal da newsletter: tenta de novo mais tarde.
+      if (newsletterModalOpen()) {
+        scheduleOpen(PROMO_REOPEN_MS);
         return;
       }
-    } catch {
-      // storage unavailable
-    }
-
-    // Open with a brief gentle delay on initial visit
-    const timer = setTimeout(() => {
+      const remaining = promoReopenDelay();
+      if (remaining > 0) {
+        scheduleOpen(remaining);
+        return;
+      }
       setOpen(true);
       trackViewPromotion({
         promotion_id: couponCode(),
         promotion_name: settings().popup_title || "Cupom 10% OFF",
         creative_name: "promo_popup_modal",
       });
-    }, 700);
+    }, delay);
+  }
 
-    onCleanup(() => clearTimeout(timer));
+  onMount(() => {
+    scheduleOpen(Math.max(FIRST_OPEN_DELAY_MS, promoReopenDelay()));
   });
+  onCleanup(() => clearTimeout(openTimer));
 
   function close() {
     setOpen(false);
-    try {
-      if (typeof sessionStorage !== "undefined") {
-        sessionStorage.setItem(POPUP_DISMISSED_KEY, "1");
-      }
-    } catch {
-      // ignore
-    }
+    markPromoDismissed();
+    scheduleOpen(PROMO_REOPEN_MS);
   }
 
   // Handle ESC key press and responsive viewport breakpoints

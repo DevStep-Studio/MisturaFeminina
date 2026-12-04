@@ -4,6 +4,7 @@ import { BenefitsBar } from "./BenefitsBar";
 import { CartDrawer } from "./CartDrawer";
 import { MobileBottomNav } from "./MobileBottomNav";
 import { ProductComparatorBar } from "./ProductComparatorBar";
+import { NewsletterModal } from "./NewsletterModal";
 import { PromoPopup } from "./PromoPopup";
 import { SelfServiceFloatingTrigger } from "./SelfServiceFloatingTrigger";
 import { SelfServiceSupportModal } from "./SelfServiceSupportModal";
@@ -76,6 +77,7 @@ export function StoreShell(props: ParentProps<{ promotions?: boolean }>) {
       <ProductComparatorBar />
       <CartDrawer />
       <Show when={props.promotions !== false}>
+        <NewsletterModal />
         <PromoPopup />
       </Show>
       <SelfServiceSupportModal />
