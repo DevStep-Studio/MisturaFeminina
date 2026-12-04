@@ -40,6 +40,9 @@ class StoreSettingsService
             'social_youtube' => '',
             'free_shipping_threshold_cents' => 29900,
             'max_installments' => 6,
+            // Parcelas sem juros: false = todas com juros; true + 0 = todas sem juros; true + N = até Nx sem juros.
+            'installments_interest_free' => false,
+            'installments_interest_free_max' => 0,
             'installment_min_value_cents' => 2000,
             'wholesale_enabled' => false,
             'maintenance_mode' => false,
