@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/solid-router";
+import { couponConditionsText, couponHeadline } from "../lib/storeOffers";
 import Check from "lucide-solid/icons/check";
 import ChevronLeft from "lucide-solid/icons/chevron-left";
 import ChevronRight from "lucide-solid/icons/chevron-right";
@@ -199,8 +200,7 @@ function renderCouponSubtitle(
   if (!subtitle) {
     return (
       <>
-        Na sua primeira compra, use o cupom{" "}
-        <strong class="font-bold">{code}</strong> e ganhe 10% OFF!
+        Use o cupom <strong class="font-bold">{code}</strong>.
       </>
     );
   }
@@ -250,7 +250,13 @@ function CouponStripBlock(props: {
               <strong class="font-bold">
                 {props.section.title || "Aproveite um Desconto Especial!"}
               </strong>{" "}
-              {renderCouponSubtitle(props.section.subtitle, coupon().code)}
+              {/* Texto gerado a partir do cupom real: não promete "primeira compra" se o cupom não exigir. */}
+              {renderCouponSubtitle(`${couponHeadline(coupon())}!`, coupon().code)}
+              <Show when={couponConditionsText(coupon())}>
+                <span class="mt-0.5 block text-[11.5px] font-normal text-[#5E2889]/80 sm:text-[12px]">
+                  {couponConditionsText(coupon())}
+                </span>
+              </Show>
             </p>
             <div class="inline-flex h-[36px] shrink-0 items-stretch sm:h-[38px]">
               <span class="inline-flex items-center justify-center rounded-l-lg border-[1.5px] border-r-0 border-dashed border-[#93509e] bg-white px-6 text-[13px] font-bold tracking-normal text-[#93509e] sm:px-7 sm:text-[14px]">

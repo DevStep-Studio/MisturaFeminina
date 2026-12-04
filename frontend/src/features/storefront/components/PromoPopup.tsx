@@ -1,4 +1,5 @@
 import { ProductImage } from "./ProductImage";
+import { couponConditionsText } from "../../../lib/storeOffers";
 import { Link } from "@tanstack/solid-router";
 import Check from "lucide-solid/icons/check";
 import ChevronLeft from "lucide-solid/icons/chevron-left";
@@ -175,7 +176,14 @@ export function PromoPopup() {
     });
   });
 
-  const couponCode = () => settings().popup_coupon_code || "DESCONTO10";
+  const featuredCoupon = () => storefrontStore.bootstrap().featured_coupon;
+  const couponCode = () =>
+    settings().popup_coupon_code || featuredCoupon()?.code || "";
+  // Condições reais do cupom exibido (mínimo, limite por cliente, validade).
+  const couponConditions = () =>
+    featuredCoupon()?.code === couponCode()
+      ? couponConditionsText(featuredCoupon())
+      : "";
 
   async function copyCoupon() {
     const code = couponCode();
@@ -283,13 +291,20 @@ export function PromoPopup() {
 
           {/* Top Purple Header Banner */}
           <div class="flex shrink-0 flex-col items-center justify-between gap-2.5 rounded-t-2xl bg-[#4a0e78] px-11 py-3 text-white sm:flex-row sm:gap-3 sm:px-6 sm:py-3.5">
-            <h2
-              id="promo-popup-heading"
-              class="text-center text-sm font-bold leading-snug tracking-tight sm:text-left sm:text-base md:text-lg"
-            >
-              {settings().popup_title ||
-                "Aproveite e Utilize o cupom ganhe 10% OFF!"}
-            </h2>
+            <div class="text-center sm:text-left">
+              <h2
+                id="promo-popup-heading"
+                class="text-sm font-bold leading-snug tracking-tight sm:text-base md:text-lg"
+              >
+                {settings().popup_title ||
+                  "Aproveite e Utilize o cupom ganhe 10% OFF!"}
+              </h2>
+              <Show when={couponConditions()}>
+                <p class="mt-0.5 text-[11px] font-medium leading-snug text-white/80 sm:text-xs">
+                  {couponConditions()}
+                </p>
+              </Show>
+            </div>
 
             <div class="inline-flex shrink-0 items-center rounded-full border border-dashed border-white/90 bg-white/10 p-0.5 pl-3 shadow-2xs sm:pl-4">
               <span class="mr-2.5 font-mono text-xs font-black tracking-wider text-white uppercase sm:text-sm">

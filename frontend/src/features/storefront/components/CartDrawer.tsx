@@ -28,10 +28,11 @@ export function CartDrawer() {
   const recommended = () =>
     storefrontStore.bootstrap().recommended_products ?? [];
 
+  // Frete grátis depende da região: sem CEP não há como calcular quanto falta.
+  const hasRegion = () => Boolean(cart()?.regional_free_shipping?.uf);
   const thresholdCents = () =>
-    cart()?.free_shipping_threshold_cents ??
-    settings().free_shipping_threshold_cents ??
-    0;
+    hasRegion() ? (cart()?.free_shipping_threshold_cents ?? 0) : 0;
+  const freeShippingFrom = () => settings().free_shipping_from_cents ?? 0;
 
   const remainingCents = () => {
     const t = thresholdCents();
@@ -90,6 +91,13 @@ export function CartDrawer() {
           </div>
 
           {/* Free Shipping Progress Bar */}
+          <Show when={!hasRegion() && freeShippingFrom() > 0}>
+            <p class="border-b border-zinc-200 px-5 py-3 text-center text-xs text-[#3D1260]">
+              <strong class="font-bold">Frete grátis</strong> a partir de{" "}
+              {formatCents(freeShippingFrom())}, conforme a região. Informe o
+              CEP no carrinho para calcular.
+            </p>
+          </Show>
           <Show when={thresholdCents() > 0}>
             <div class="border-b border-zinc-200 px-5 py-3.5">
               <div class="h-3 w-full overflow-hidden rounded-md border border-[#93509e] bg-white">

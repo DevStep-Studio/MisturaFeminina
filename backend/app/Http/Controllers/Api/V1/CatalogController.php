@@ -10,6 +10,7 @@ use App\Domain\Catalog\Services\ProductAttributeService;
 use App\Domain\Catalog\Services\RestockNotificationService;
 use App\Domain\Media\Services\MediaUploadService;
 use App\Domain\Settings\Services\StoreSettingsService;
+use App\Domain\Settings\Support\StoreOffers;
 use App\Domain\Shipping\Services\ShippingQuoteService;
 use App\Domain\Wholesale\Services\WholesalePricingService;
 use App\Domain\Wholesale\Services\WholesaleResellerService;
@@ -392,8 +393,7 @@ class CatalogController extends Controller
             ->map(fn (Product $p): array => self::serializeProductCard($p))
             ->values();
 
-        $config = $this->settings->getPublicConfig();
-        $card = self::serializeProductCard($product, (int) ($config['max_installments'] ?? 6));
+        $card = self::serializeProductCard($product);
 
         $approvedReviews = $product->reviews;
         $avgRating = $approvedReviews->count() > 0 ? round((float) $approvedReviews->avg('rating'), 1) : 0.0;
@@ -701,7 +701,7 @@ class CatalogController extends Controller
     }
 
     /** @return array<string, mixed> */
-    public static function serializeProductCard(Product $product, int $maxInstallments = 3): array
+    public static function serializeProductCard(Product $product): array
     {
         $activeVariants = $product->variants
             ->where('is_active', true)
@@ -718,8 +718,8 @@ class CatalogController extends Controller
         $totalAvailable = $activeVariants->sum(fn (ProductVariant $v): int => $v->availableStock());
         $primaryImg = $product->images->firstWhere('is_primary', true) ?? $product->images->first();
 
-        $installmentsCount = $effectivePrice >= 450 ? $maxInstallments : 1;
-        $installmentCents = $installmentsCount > 1 ? (int) round($effectivePrice / $installmentsCount) : $effectivePrice;
+        // Parcelamento real do checkout (Mercado Pago = à vista), respeitando a parcela mínima.
+        [$installmentsCount, $installmentCents] = StoreOffers::installmentsFor((int) $effectivePrice);
 
         $attrService = app(ProductAttributeService::class);
         $comparisonGroup = $product->relationLoaded('categories')

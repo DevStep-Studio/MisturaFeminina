@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/solid-router";
+import { cardInstallmentsMax } from "../../../lib/storeOffers";
 import BookOpen from "lucide-solid/icons/book-open";
 import ChevronUp from "lucide-solid/icons/chevron-up";
 import Clock from "lucide-solid/icons/clock";
@@ -433,7 +434,11 @@ export function StoreFooter() {
           </p>
           <p class="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-white/90">
             <CreditCard class="size-3.5 text-white/80" aria-hidden="true" />
-            <span>Em até {settings().max_installments}x sem juros no cartão.</span>
+            <span>
+              {cardInstallmentsMax(settings()) > 1
+                ? `Em até ${cardInstallmentsMax(settings())}x sem juros no cartão.`
+                : "Pix, boleto ou cartão à vista."}
+            </span>
           </p>
         </div>
       </div>

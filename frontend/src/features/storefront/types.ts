@@ -29,6 +29,10 @@ export interface StoreSettings {
   social_youtube: string;
   free_shipping_threshold_cents: number;
   max_installments: number;
+  /** Parcelas que o checkout realmente cobra no cartão (1 = à vista). */
+  card_installments_max?: number;
+  /** Menor valor mínimo de frete grátis entre as regiões ativas. */
+  free_shipping_from_cents?: number | null;
   installment_min_value_cents: number;
   wholesale_enabled: boolean;
   maintenance_mode: boolean;
@@ -86,6 +90,15 @@ export interface CouponSummary {
   name: string;
   type: "percent" | "fixed" | "free_shipping";
   value: number;
+  /** Frase pronta, ex.: "Use o cupom BEMVINDA10 e ganhe 10% OFF". */
+  headline?: string;
+  /** Condições reais de uso (mínimo, validade, limite por cliente...). */
+  conditions?: string[];
+  min_subtotal_cents?: number;
+  max_discount_cents?: number | null;
+  max_uses_per_user?: number;
+  first_purchase_only?: boolean;
+  ends_at?: string | null;
 }
 
 export interface WholesaleTierData {

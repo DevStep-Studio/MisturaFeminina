@@ -8,13 +8,13 @@ use App\Domain\Catalog\Services\CategoryHierarchyService;
 use App\Domain\Security\Services\AuditLogger;
 use App\Domain\Settings\Services\StoreSettingsService;
 use App\Domain\Settings\Support\PublicStoreContact;
+use App\Domain\Settings\Support\StoreOffers;
 use App\Http\Controllers\Controller;
 use App\Models\AnalyticsEvent;
 use App\Models\Banner;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\ContentPage;
-use App\Models\Coupon;
 use App\Models\HomeSection;
 use App\Models\MarketingIntegration;
 use App\Models\NewsletterSubscription;
@@ -61,11 +61,9 @@ class StorefrontController extends Controller
             $config['meta_pixel_id'] = null;
         }
 
-        $maxInstallments = 3;
-
         $menuTree = $this->categoryHierarchy->getPublicDirectoryTree(menuOnly: true);
         $categories = collect($menuTree)
-            ->map(function (array $node) use ($maxInstallments): array {
+            ->map(function (array $node): array {
                 $catIds = $this->categoryHierarchy->getDescendantIds((int) $node['id'], activeOnly: true);
                 $featured = Product::query()
                     ->where('is_active', true)
@@ -78,7 +76,7 @@ class StorefrontController extends Controller
                     ->orderBy('id')
                     ->first();
                 $node['featured_product'] = $featured
-                    ? CatalogController::serializeProductCard($featured, $maxInstallments)
+                    ? CatalogController::serializeProductCard($featured)
                     : null;
 
                 return $node;
@@ -96,7 +94,7 @@ class StorefrontController extends Controller
             ->orderByDesc('sales_count')
             ->limit(8)
             ->get()
-            ->map(fn (Product $p): array => CatalogController::serializeProductCard($p, $maxInstallments))
+            ->map(fn (Product $p): array => CatalogController::serializeProductCard($p))
             ->values();
 
         $recommendedProducts = Product::query()
@@ -109,7 +107,7 @@ class StorefrontController extends Controller
             ->orderByDesc('is_featured')
             ->limit(4)
             ->get()
-            ->map(fn (Product $p): array => CatalogController::serializeProductCard($p, $maxInstallments))
+            ->map(fn (Product $p): array => CatalogController::serializeProductCard($p))
             ->values();
 
         $brands = Brand::query()
@@ -127,12 +125,8 @@ class StorefrontController extends Controller
             ->get(['slug', 'title', 'footer_group']);
 
         $now = now();
-        $featuredCoupon = Coupon::query()
-            ->where('is_active', true)
-            ->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', $now))
-            ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>=', $now))
-            ->orderBy('id')
-            ->first(['code', 'name', 'type', 'value']);
+        $featuredCoupon = StoreOffers::couponSummary(StoreOffers::mainCoupon($config));
+        $config = StoreOffers::sanitize($config, $featuredCoupon, StoreOffers::freeShippingFromCents());
 
         $activeBanners = Banner::query()
             ->where('is_active', true)
@@ -170,7 +164,7 @@ class StorefrontController extends Controller
             ->orderBy('sort_order')
             ->get();
 
-        $resolved = $sections->map(function (HomeSection $section) use ($activeBanners, $now): array {
+        $resolved = $sections->map(function (HomeSection $section) use ($activeBanners): array {
             $cfg = $section->config ?? [];
             $payload = null;
 
@@ -207,7 +201,6 @@ class StorefrontController extends Controller
                     $payload = $payload->filter(fn ($cat) => in_array($cat->slug, $visibleSlugs, true))->values();
                     break;
                 case 'product_showcase':
-                    $maxInstallments = (int) ($cfg['max_installments'] ?? 3);
                     $limit = (int) ($cfg['limit'] ?? 8);
                     $products = collect();
 
@@ -269,7 +262,7 @@ class StorefrontController extends Controller
                     }
 
                     $payload = $products
-                        ->map(fn (Product $p): array => CatalogController::serializeProductCard($p, $maxInstallments))
+                        ->map(fn (Product $p): array => CatalogController::serializeProductCard($p))
                         ->values();
                     break;
                 case 'brand_showcase':
@@ -281,11 +274,7 @@ class StorefrontController extends Controller
                         ->get();
                     break;
                 case 'coupon_strip':
-                    $payload = Coupon::query()
-                        ->where('is_active', true)
-                        ->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', $now))
-                        ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>=', $now))
-                        ->first(['code', 'name', 'type', 'value']);
+                    $payload = StoreOffers::couponSummary(StoreOffers::mainCoupon($this->settings->getPublicConfig()));
                     break;
                 case 'testimonials':
                     $payload = Review::query()

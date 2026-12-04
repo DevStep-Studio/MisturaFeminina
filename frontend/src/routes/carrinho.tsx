@@ -1,4 +1,9 @@
 import { ProductImage } from "../features/storefront/components/ProductImage";
+import {
+  couponBenefit,
+  couponConditionsText,
+  couponErrorMessage,
+} from "../lib/storeOffers";
 import { createFileRoute, Link } from "@tanstack/solid-router";
 import ArrowRight from "lucide-solid/icons/arrow-right";
 import Minus from "lucide-solid/icons/minus";
@@ -22,7 +27,7 @@ import {
   updateCartItemQty,
 } from "../features/storefront/store";
 import type { ProductCardData } from "../features/storefront/types";
-import { ApiError, api } from "../lib/api";
+import { api } from "../lib/api";
 import { formatCents } from "../lib/format";
 import { seoHead } from "../lib/seo";
 import {
@@ -231,9 +236,7 @@ function CartPage() {
         setCouponInput("");
       }
     } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : "Cupom inválido ou expirado.",
-      );
+      setError(couponErrorMessage(err));
     }
   }
 
@@ -547,6 +550,30 @@ function CartPage() {
                         Remover
                       </button>
                     </div>
+                  </Show>
+                  <Show
+                    when={
+                      !c().coupon_code &&
+                      storefrontStore.bootstrap().featured_coupon
+                    }
+                  >
+                    {(coupon) => (
+                      <p class="mt-2 text-[11.5px] leading-snug text-zinc-600">
+                        Cupom da loja:{" "}
+                        <button
+                          type="button"
+                          onClick={() => setCouponInput(coupon().code)}
+                          class="font-bold text-[#93509e] underline-offset-2 hover:underline"
+                        >
+                          {coupon().code}
+                        </button>{" "}
+                        ({couponBenefit(coupon())})
+                        <Show when={couponConditionsText(coupon())}>
+                          {" — "}
+                          {couponConditionsText(coupon())}
+                        </Show>
+                      </p>
+                    )}
                   </Show>
                   <Show when={couponMsg()}>
                     <p class="mt-2 text-xs font-medium text-emerald-700">

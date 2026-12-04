@@ -41,20 +41,21 @@ const DEFAULT_SETTINGS: StoreSettings = {
   social_tiktok: "",
   social_youtube: "",
   free_shipping_threshold_cents: 29900,
-  max_installments: 6,
+  max_installments: 1,
+  card_installments_max: 1,
   installment_min_value_cents: 2000,
   wholesale_enabled: false,
   maintenance_mode: false,
   benefits_ticker: [
-    "Frete grátis acima de R$ 299,00*",
+    "Frete grátis a partir de R$ 150,00*",
     "Melhores Preços do Mercado",
-    "Parcelamento em 6x s/juros",
+    "Pix, boleto ou cartão à vista",
   ],
   benefits_row: [
     {
       icon: "credit-card",
-      title: "Parcelamento",
-      subtitle: "Em até 6x sem juros",
+      title: "Pagamento",
+      subtitle: "Pix, boleto ou cartão à vista",
     },
     {
       icon: "truck",
@@ -74,13 +75,13 @@ const DEFAULT_SETTINGS: StoreSettings = {
     {
       icon: "tag",
       title: "Desconto de 10%",
-      subtitle: "cupom: PRIMEIRACOMPRA",
+      subtitle: "cupom: BEMVINDA10",
     },
   ],
   popup_enabled: true,
   popup_title: "Aproveite e Utilize o cupom ganhe 10% OFF!",
   popup_subtitle: "Confira nossas ofertas e utilize o cupom abaixo:",
-  popup_coupon_code: "DESCONTO10",
+  popup_coupon_code: "BEMVINDA10",
   seo_default_title: "Mistura Feminina Cosméticos",
   seo_default_description:
     "Cosméticos, esmaltes, skincare, cabelos e acessórios.",

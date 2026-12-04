@@ -1,4 +1,5 @@
 import { ProductImage } from "../../features/storefront/components/ProductImage";
+import { installmentsFor } from "../../lib/storeOffers";
 import { ProductShopeeReviews } from "../../features/storefront/components/ProductShopeeReviews";
 import { createFileRoute, Link, redirect } from "@tanstack/solid-router";
 import BadgePercent from "lucide-solid/icons/badge-percent";
@@ -867,9 +868,11 @@ function ProductDetailPage() {
 
       <Show when={product()}>
         {(p) => {
-          const installments = () => 3;
-          const installmentValue = () =>
-            Math.ceil(totalPriceCents() / installments());
+          // Parcelamento real do checkout (Mercado Pago hoje é à vista no cartão).
+          const installmentPlan = () =>
+            installmentsFor(totalPriceCents(), settings());
+          const installments = () => installmentPlan()[0];
+          const installmentValue = () => installmentPlan()[1];
           const galleryImages = () => {
             const base =
               p().images && p().images.length > 0
@@ -1302,16 +1305,28 @@ function ProductDetailPage() {
                         <span class="flex size-7 shrink-0 items-center justify-center rounded-lg border border-[#EFE0F3] bg-[#FAF5FB] text-[#93509e]">
                           <CreditCard class="h-4 w-4" aria-hidden="true" />
                         </span>
-                        <span>
-                          ou em até{" "}
-                          <strong class="font-extrabold text-[#93509e]">
-                            {installments()}x de{" "}
-                            {formatCents(installmentValue())}
-                          </strong>{" "}
-                          <span class="font-semibold text-[#2E0C49]">
-                            Sem juros
+                        <Show
+                          when={installments() > 1}
+                          fallback={
+                            <span>
+                              À vista no{" "}
+                              <strong class="font-extrabold text-[#93509e]">
+                                Pix, boleto ou cartão
+                              </strong>
+                            </span>
+                          }
+                        >
+                          <span>
+                            ou em até{" "}
+                            <strong class="font-extrabold text-[#93509e]">
+                              {installments()}x de{" "}
+                              {formatCents(installmentValue())}
+                            </strong>{" "}
+                            <span class="font-semibold text-[#2E0C49]">
+                              Sem juros
+                            </span>
                           </span>
-                        </span>
+                        </Show>
                       </p>
                     </div>
 
@@ -1668,15 +1683,25 @@ function ProductDetailPage() {
                         </button>
                         <Show when={openAccordion() === "pagamento"}>
                           <div class="space-y-2 pb-4 text-xs text-zinc-700">
-                            <p>
-                              Parcele em até{" "}
-                              <strong class="font-bold text-[#2E0C49]">
-                                {installments()}x de{" "}
-                                {formatCents(installmentValue())} sem juros
-                              </strong>{" "}
-                              nos cartões Visa, Mastercard, Elo, Amex e
-                              Hipercard.
-                            </p>
+                            <Show
+                              when={installments() > 1}
+                              fallback={
+                                <p>
+                                  Cartão de crédito à vista (Visa, Mastercard,
+                                  Elo, Amex e Hipercard) ou boleto bancário.
+                                </p>
+                              }
+                            >
+                              <p>
+                                Parcele em até{" "}
+                                <strong class="font-bold text-[#2E0C49]">
+                                  {installments()}x de{" "}
+                                  {formatCents(installmentValue())} sem juros
+                                </strong>{" "}
+                                nos cartões Visa, Mastercard, Elo, Amex e
+                                Hipercard.
+                              </p>
+                            </Show>
                             <p>Pagamento instantâneo à vista via Pix.</p>
                           </div>
                         </Show>
@@ -1800,20 +1825,22 @@ function ProductDetailPage() {
                       <div class="text-base font-extrabold text-[#93509e] sm:text-lg">
                         {formatCents(currentPriceCents())}
                       </div>
-                      <p class="flex items-center justify-end gap-1 text-[11px] text-zinc-600">
-                        <CreditCard class="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>
-                          ou{" "}
-                          <strong class="font-bold text-[#93509e]">
-                            {installments()}x
-                          </strong>{" "}
-                          de{" "}
-                          <strong class="font-bold text-[#93509e]">
-                            {formatCents(installmentValue())}
-                          </strong>{" "}
-                          sem juros
-                        </span>
-                      </p>
+                      <Show when={installments() > 1}>
+                        <p class="flex items-center justify-end gap-1 text-[11px] text-zinc-600">
+                          <CreditCard class="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>
+                            ou{" "}
+                            <strong class="font-bold text-[#93509e]">
+                              {installments()}x
+                            </strong>{" "}
+                            de{" "}
+                            <strong class="font-bold text-[#93509e]">
+                              {formatCents(installmentValue())}
+                            </strong>{" "}
+                            sem juros
+                          </span>
+                        </p>
+                      </Show>
                     </div>
 
                     <Show
