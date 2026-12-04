@@ -8,6 +8,7 @@ use App\Domain\AI\Services\GoogleProductSearchService;
 use App\Domain\Payments\Services\PaymentSettings;
 use App\Domain\Security\Services\AuditLogger;
 use App\Domain\Settings\Services\StoreSettingsService;
+use App\Domain\Settings\Support\PublicStoreContact;
 use App\Domain\Shipping\Providers\CorreiosProvider;
 use App\Http\Controllers\Controller;
 use App\Models\IntegrationSetting;
@@ -38,10 +39,49 @@ class AdminSettingsController extends Controller
             return response()->json(['message' => 'Nenhuma configuração válida enviada.'], 422);
         }
 
+        $contactErrors = $this->invalidContactFields($payload);
+        if ($contactErrors !== []) {
+            return response()->json([
+                'message' => implode(' ', array_merge(...array_values($contactErrors))),
+                'errors' => $contactErrors,
+            ], 422);
+        }
+
         $this->settings->setMany($payload, 'storefront', true);
         $this->audit->record('settings.store_updated', $request->user(), 'store_setting', null, null, ['keys' => array_keys($payload)], $request);
 
         return response()->json(['data' => $this->settings->getPublicConfig()]);
+    }
+
+    /**
+     * Dados institucionais exibidos ao cliente não podem ser de exemplo.
+     * Campo vazio é aceito (fica oculto na loja).
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array<string, list<string>>
+     */
+    private function invalidContactFields(array $payload): array
+    {
+        $checks = [
+            'cnpj' => [fn ($v) => PublicStoreContact::cnpj($v), 'CNPJ inválido: informe o CNPJ real da empresa (14 dígitos) ou deixe vazio.'],
+            'email' => [fn ($v) => PublicStoreContact::email($v), 'E-mail de atendimento inválido ou de teste (.local, example).'],
+            'phone' => [fn ($v) => PublicStoreContact::phone($v), 'Telefone inválido ou fictício: use DDD + número.'],
+            'whatsapp_number' => [fn ($v) => PublicStoreContact::whatsapp($v), 'WhatsApp inválido ou fictício: use DDD + número.'],
+            'address' => [fn ($v) => PublicStoreContact::text($v), 'Endereço comercial ainda é um texto de exemplo.'],
+            'company_legal_name' => [fn ($v) => PublicStoreContact::text($v), 'Razão social ainda é um texto de exemplo.'],
+        ];
+        $errors = [];
+        foreach ($checks as $key => [$normalize, $message]) {
+            if (! array_key_exists($key, $payload)) {
+                continue;
+            }
+            $raw = trim((string) $payload[$key]);
+            if ($raw !== '' && $normalize($raw) === '') {
+                $errors[$key] = [$message];
+            }
+        }
+
+        return $errors;
     }
 
     public function listIntegrations(): JsonResponse

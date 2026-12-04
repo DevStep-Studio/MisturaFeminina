@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Domain\Catalog\Services\CategoryHierarchyService;
 use App\Domain\Security\Services\AuditLogger;
 use App\Domain\Settings\Services\StoreSettingsService;
+use App\Domain\Settings\Support\PublicStoreContact;
 use App\Http\Controllers\Controller;
 use App\Models\AnalyticsEvent;
 use App\Models\Banner;
@@ -33,7 +34,7 @@ class StorefrontController extends Controller
 
     public function bootstrap(): JsonResponse
     {
-        $config = $this->settings->getPublicConfig();
+        $config = PublicStoreContact::sanitize($this->settings->getPublicConfig());
 
         try {
             $ga4Integration = MarketingIntegration::query()->where('platform', 'google_analytics_4')->first();

@@ -258,7 +258,7 @@ export const SELF_SERVICE_TOPICS: SupportTopic[] = [
           "Como solicitar: envie uma mensagem para o nosso suporte oficial com o número do seu pedido e fotos do item recebido."
         ],
         actionLinks: [
-          { label: "Ler Política Completa", href: "/institucional/trocas-e-devolucoes" },
+          { label: "Ler Política Completa", href: "/trocas-e-devolucoes" },
           { label: "Falar com Atendimento", href: "/contato" }
         ],
         keywords: ["troca", "devolução", "devolver", "arrependimento", "garantia", "estorno", "7 dias"]

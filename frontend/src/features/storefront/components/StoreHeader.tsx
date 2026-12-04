@@ -19,6 +19,7 @@ import UserIcon from "lucide-solid/icons/user";
 import X from "lucide-solid/icons/x";
 import { api } from "../../../lib/api";
 import { assetUrl, formatCents, whatsappUrl } from "../../../lib/format";
+import { publicPhone } from "../../../lib/storeContact";
 import { logout } from "../../../security/auth";
 import { hasPermission } from "../../../security/permissions";
 import { session } from "../../../security/session";
@@ -490,11 +491,12 @@ export function StoreHeader() {
                         onClick={closeAllMenus}
                         class="mt-1 block text-sm font-bold text-[#3D1260] hover:text-[#C22583]"
                       >
-                        {settings().whatsapp_number}
+                        {publicPhone(settings().whatsapp_number)}
                       </a>
                     </div>
                   </Show>
 
+                  <Show when={settings().email}>
                   <div class="border-b border-zinc-100 py-3.5">
                     <p class="flex items-center gap-2 text-[13px] font-medium text-[#3D1260]">
                       <Mail
@@ -511,6 +513,7 @@ export function StoreHeader() {
                       {settings().email}
                     </a>
                   </div>
+                  </Show>
 
                   <div class="pt-3.5">
                     <p class="flex items-center gap-2 text-[13px] font-medium text-[#3D1260]">

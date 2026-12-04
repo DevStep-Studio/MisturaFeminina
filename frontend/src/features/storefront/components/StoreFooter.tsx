@@ -13,6 +13,7 @@ import ShieldCheck from "lucide-solid/icons/shield-check";
 import Sparkles from "lucide-solid/icons/sparkles";
 import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
 import { assetUrl, whatsappUrl } from "../../../lib/format";
+import { publicPhone, telHref } from "../../../lib/storeContact";
 import { trackContactClick } from "../../../monitoring/analytics";
 import { storefrontStore } from "../store";
 import { selfServiceStore } from "../selfServiceSupport";
@@ -307,20 +308,36 @@ export function StoreFooter() {
                 <span>Central de Autoatendimento</span>
               </button>
             </li>
-            <Show when={settings().whatsapp_number || settings().phone}>
+            <Show when={settings().whatsapp_number}>
               <li>
                 <a
                   href={whatsHref()}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => trackContactClick("whatsapp")}
+                  aria-label={`WhatsApp ${publicPhone(settings().whatsapp_number)}`}
+                  class="inline-flex items-center gap-2 transition-colors hover:text-white"
+                >
+                  <MessageCircle
+                    class="size-4 shrink-0 text-white/90"
+                    aria-hidden="true"
+                  />
+                  <span>WhatsApp {publicPhone(settings().whatsapp_number)}</span>
+                </a>
+              </li>
+            </Show>
+            <Show when={settings().phone}>
+              <li>
+                <a
+                  href={telHref(settings().phone)}
+                  aria-label={`Telefone ${settings().phone}`}
                   class="inline-flex items-center gap-2 transition-colors hover:text-white"
                 >
                   <Phone
                     class="size-4 shrink-0 text-white/90"
                     aria-hidden="true"
                   />
-                  <span>{settings().phone || settings().whatsapp_number}</span>
+                  <span>{settings().phone}</span>
                 </a>
               </li>
             </Show>
@@ -398,18 +415,20 @@ export function StoreFooter() {
       <div class="border-t border-white/10 bg-[#7c3f87] px-4 py-5 text-xs text-white/90 sm:px-6">
         <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2.5 text-center sm:flex-row sm:text-left">
           <p>
-            {settings().company_legal_name || settings().store_name}
+            {settings().company_legal_name ||
+              settings().store_name ||
+              "Mistura Feminina Cosméticos"}
             <Show when={settings().cnpj}> • CNPJ: {settings().cnpj}</Show>
             <Show when={settings().address}> • {settings().address}</Show>
             {" — "}© {new Date().getFullYear()} Todos os direitos reservados.
             {" • "}
-            <button
-              type="button"
-              onClick={openPrivacyModal}
-              class="underline underline-offset-2 transition-colors hover:text-white cursor-pointer"
+            <Link
+              to="/$slug"
+              params={{ slug: "privacidade" }}
+              class="underline underline-offset-2 transition-colors hover:text-white"
             >
-              Privacidade
-            </button>
+              Política de Privacidade
+            </Link>
           </p>
           <p class="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-white/90">
             <CreditCard class="size-3.5 text-white/80" aria-hidden="true" />

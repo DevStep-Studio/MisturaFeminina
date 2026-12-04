@@ -286,6 +286,7 @@ function AdminSettingsPage() {
             <input
               type="text"
               placeholder="Razão social"
+              aria-label="Razão social"
               value={form().company_legal_name ?? ""}
               onInput={(e) =>
                 setForm((p) => ({
@@ -298,6 +299,7 @@ function AdminSettingsPage() {
             <input
               type="text"
               placeholder="CNPJ"
+              aria-label="CNPJ"
               value={form().cnpj ?? ""}
               onInput={(e) =>
                 setForm((p) => ({ ...p, cnpj: e.currentTarget.value }))
@@ -307,6 +309,7 @@ function AdminSettingsPage() {
             <input
               type="text"
               placeholder="WhatsApp (55119...)"
+              aria-label="WhatsApp"
               value={form().whatsapp_number ?? ""}
               onInput={(e) =>
                 setForm((p) => ({
@@ -319,12 +322,38 @@ function AdminSettingsPage() {
             <input
               type="email"
               placeholder="E-mail de atendimento"
+              aria-label="E-mail de atendimento"
               value={form().email ?? ""}
               onInput={(e) =>
                 setForm((p) => ({ ...p, email: e.currentTarget.value }))
               }
               class="h-9 rounded-md border border-zinc-300 px-3 text-sm"
             />
+            <input
+              type="tel"
+              placeholder="Telefone de atendimento (DDD + número)"
+              aria-label="Telefone de atendimento"
+              value={form().phone ?? ""}
+              onInput={(e) =>
+                setForm((p) => ({ ...p, phone: e.currentTarget.value }))
+              }
+              class="h-9 rounded-md border border-zinc-300 px-3 text-sm"
+            />
+            <input
+              type="text"
+              placeholder="Endereço comercial (deixe vazio se não houver loja física)"
+              aria-label="Endereço comercial"
+              value={form().address ?? ""}
+              onInput={(e) =>
+                setForm((p) => ({ ...p, address: e.currentTarget.value }))
+              }
+              class="h-9 rounded-md border border-zinc-300 px-3 text-sm sm:col-span-2"
+            />
+            <p class="text-[11px] text-zinc-500 sm:col-span-2">
+              Esses dados aparecem no rodapé, em Contato e nos e-mails. Valores
+              de exemplo (CNPJ inválido, "a definir", e-mail .local, telefone
+              fictício) ficam ocultos na loja automaticamente.
+            </p>
             <input
               type="text"
               placeholder="CEP de origem"

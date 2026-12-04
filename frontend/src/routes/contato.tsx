@@ -1,10 +1,11 @@
-import { createFileRoute } from "@tanstack/solid-router";
+import { Link, createFileRoute } from "@tanstack/solid-router";
 import MessageCircle from "lucide-solid/icons/message-circle";
 import { Show, createSignal } from "solid-js";
 import { StoreShell } from "../features/storefront/components/StoreShell";
 import { storefrontStore } from "../features/storefront/store";
 import { ApiError, api } from "../lib/api";
 import { whatsappUrl } from "../lib/format";
+import { publicPhone, telHref } from "../lib/storeContact";
 import { buildBreadcrumbSchema, seoHead } from "../lib/seo";
 import { trackContactClick } from "../monitoring/analytics";
 
@@ -86,17 +87,71 @@ function ContactPage() {
             Dúvidas sobre pedidos, prazos, pagamentos ou parcerias comerciais?
             Fale conosco pelo formulário ou diretamente via WhatsApp.
           </p>
-          <div class="space-y-2 rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-sm text-zinc-700">
-            <p>
-              <strong>E-mail:</strong> {settings().email}
-            </p>
-            <p>
-              <strong>Telefone:</strong> {settings().phone}
-            </p>
-            <p>
-              <strong>Endereço:</strong> {settings().address}
-            </p>
-          </div>
+          <Show
+            when={
+              settings().email ||
+              settings().phone ||
+              settings().whatsapp_number ||
+              settings().address
+            }
+          >
+            <dl class="space-y-2 rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-sm text-zinc-700">
+              <Show when={settings().whatsapp_number}>
+                <div>
+                  <dt class="inline font-semibold">WhatsApp: </dt>
+                  <dd class="inline">
+                    <a
+                      href={whatsappUrl(
+                        settings().whatsapp_number,
+                        settings().whatsapp_default_message,
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => trackContactClick("whatsapp")}
+                      class="text-[var(--mf-primary)] underline-offset-2 hover:underline"
+                    >
+                      {publicPhone(settings().whatsapp_number)}
+                    </a>
+                  </dd>
+                </div>
+              </Show>
+              <Show when={settings().phone}>
+                <div>
+                  <dt class="inline font-semibold">Telefone: </dt>
+                  <dd class="inline">
+                    <a
+                      href={telHref(settings().phone)}
+                      class="text-[var(--mf-primary)] underline-offset-2 hover:underline"
+                    >
+                      {settings().phone}
+                    </a>
+                  </dd>
+                </div>
+              </Show>
+              <Show when={settings().email}>
+                <div>
+                  <dt class="inline font-semibold">E-mail: </dt>
+                  <dd class="inline break-all">
+                    <a
+                      href={`mailto:${settings().email}`}
+                      class="text-[var(--mf-primary)] underline-offset-2 hover:underline"
+                    >
+                      {settings().email}
+                    </a>
+                  </dd>
+                </div>
+              </Show>
+              <Show when={settings().address}>
+                <div>
+                  <dt class="inline font-semibold">Endereço: </dt>
+                  <dd class="inline">{settings().address}</dd>
+                </div>
+              </Show>
+              <p class="pt-1 text-xs text-zinc-500">
+                Atendimento de segunda a sexta, das 9h às 18h.
+              </p>
+            </dl>
+          </Show>
           <Show when={settings().whatsapp_number}>
             <a
               href={whatsappUrl(
@@ -105,12 +160,28 @@ function ContactPage() {
               )}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() => trackContactClick("whatsapp")}
               class="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800"
             >
               <MessageCircle class="h-4 w-4" />
               Atendimento via WhatsApp
             </a>
           </Show>
+          <p class="text-xs text-zinc-500">
+            Consulte também nossas políticas de{" "}
+            <Link to="/$slug" params={{ slug: "trocas-e-devolucoes" }} class="underline underline-offset-2 hover:text-zinc-800">
+              trocas e devoluções
+            </Link>
+            ,{" "}
+            <Link to="/$slug" params={{ slug: "entrega" }} class="underline underline-offset-2 hover:text-zinc-800">
+              entrega e frete
+            </Link>{" "}
+            e{" "}
+            <Link to="/$slug" params={{ slug: "privacidade" }} class="underline underline-offset-2 hover:text-zinc-800">
+              privacidade
+            </Link>
+            .
+          </p>
         </div>
 
         <form

@@ -116,7 +116,15 @@ export function PrivacyModal() {
               utiliza cookies invasivos nem rastreamento de anúncios de terceiros.
               A medição da vitrine é utilizada para fins estatísticos
               agregados (páginas visitadas, buscas e conversões de catálogo), sem
-              coleta de nomes, e-mails, telefones ou documentos pessoais.
+              coleta de nomes, e-mails, telefones ou documentos pessoais.{" "}
+              <a
+                href="/privacidade"
+                onClick={() => setIsOpen(false)}
+                class="font-semibold text-[#93509e] underline underline-offset-2"
+              >
+                Ler a Política de Privacidade completa
+              </a>
+              .
             </p>
 
             <div class="space-y-2 rounded-xl border border-zinc-100 bg-zinc-50/80 p-3.5">

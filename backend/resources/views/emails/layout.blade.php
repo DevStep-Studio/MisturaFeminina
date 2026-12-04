@@ -24,6 +24,27 @@
                 <tr><td align="center" style="padding:20px 24px;background:#f7f0f9;border-top:1px solid #eadfeb;font-size:12px;line-height:1.6;color:#75657c;">
                     <strong style="color:#684071;">Mistura Feminina Cosméticos</strong><br>
                     @yield('footer', 'Este é um aviso automático da Mistura Feminina.')<br>
+                    @php
+                        $mfContact = \App\Domain\Settings\Support\PublicStoreContact::sanitize(
+                            rescue(fn () => app(\App\Domain\Settings\Services\StoreSettingsService::class)->getPublicConfig(), [], false)
+                        );
+                        $mfWhatsDigits = $mfContact['whatsapp_number'];
+                        $mfWhatsLabel = $mfWhatsDigits !== '' ? \App\Domain\Settings\Support\PublicStoreContact::phone($mfWhatsDigits) : '';
+                    @endphp
+                    @if ($mfContact['email'] !== '' || $mfWhatsDigits !== '')
+                        Atendimento:
+                        @if ($mfContact['email'] !== '')
+                            <a href="mailto:{{ $mfContact['email'] }}" style="color:#93509e;">{{ $mfContact['email'] }}</a>
+                        @endif
+                        @if ($mfContact['email'] !== '' && $mfWhatsDigits !== '') · @endif
+                        @if ($mfWhatsDigits !== '')
+                            <a href="https://wa.me/{{ $mfWhatsDigits }}" style="color:#93509e;">WhatsApp {{ $mfWhatsLabel }}</a>
+                        @endif
+                        <br>
+                    @endif
+                    @if ($mfContact['cnpj'] !== '')
+                        {{ $mfContact['company_legal_name'] !== '' ? $mfContact['company_legal_name'].' · ' : '' }}CNPJ {{ $mfContact['cnpj'] }}<br>
+                    @endif
                     <a href="{{ $storeUrl }}" style="color:#93509e;">Visite nossa loja</a>
                 </td></tr>
             </table>

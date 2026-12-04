@@ -1,6 +1,7 @@
 import { createSignal } from "solid-js";
 import { api } from "../../lib/api";
 import { assetUrl } from "../../lib/format";
+import { sanitizePublicContact } from "../../lib/storeContact";
 import { configureDynamicAnalytics } from "../../monitoring/analytics";
 import type {
   BannerData,
@@ -24,11 +25,11 @@ const DEFAULT_SETTINGS: StoreSettings = {
   secondary_color: "#62298D",
   accent_color: "#93509E",
   font_family: "system-ui",
-  cnpj: "00.000.000/0001-00",
-  company_legal_name: "Mistura Feminina Cosméticos Ltda.",
-  address: "Endereço comercial a definir no backoffice",
+  cnpj: "",
+  company_legal_name: "",
+  address: "",
   origin_cep: "01001000",
-  email: "atendimento@misturafeminina.local",
+  email: "",
   phone: "",
   whatsapp_number:
     (typeof import.meta !== "undefined" &&
@@ -199,19 +200,14 @@ export async function loadStorefrontBootstrap(
     });
     if (res?.data) {
       if (res.data.settings) {
-        const s = res.data.settings;
-        const envWhatsapp = (
-          typeof import.meta !== "undefined" &&
-          (import.meta.env?.VITE_WHATSAPP_NUMBER as string | undefined)
-        ) || "";
-        if (s.whatsapp_number === "5511900000000" || s.whatsapp_number === "11900000000") {
-          s.whatsapp_number = envWhatsapp;
-        } else if (!s.whatsapp_number && envWhatsapp) {
-          s.whatsapp_number = envWhatsapp;
-        }
-        if (s.phone === "(11) 0000-0000") {
-          s.phone = "";
-        }
+        const envWhatsapp =
+          (typeof import.meta !== "undefined" &&
+            (import.meta.env?.VITE_WHATSAPP_NUMBER as string | undefined)) ||
+          "";
+        res.data.settings = sanitizePublicContact(
+          res.data.settings,
+          envWhatsapp,
+        );
       }
       setBootstrapData(res.data);
       applyThemeFromSettings(res.data.settings);

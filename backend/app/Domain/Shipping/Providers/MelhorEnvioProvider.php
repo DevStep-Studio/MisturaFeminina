@@ -38,7 +38,7 @@ class MelhorEnvioProvider implements ShippingProvider
             ? 'https://www.melhorenvio.com.br'
             : 'https://sandbox.melhorenvio.com.br';
 
-        $userAgent = $setting?->public_config['user_agent'] ?? 'Mistura Feminina Cosmeticos (suporte@misturafeminina.local)';
+        $userAgent = $setting?->public_config['user_agent'] ?? 'Mistura Feminina Cosmeticos ('.config('mail.from.address').')';
 
         $products = array_map(fn (array $item): array => [
             'id' => $item['id'],
